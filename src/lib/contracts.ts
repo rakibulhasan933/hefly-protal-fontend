@@ -341,3 +341,87 @@ export const customerAddressSchema = z.object({
   isDefault: z.boolean(),
 });
 export type CustomerAddressDto = z.infer<typeof customerAddressSchema>;
+
+export interface ProductImageDto {
+  id: string;
+  url: string;
+  alt: string;
+  sortOrder: number;
+  isPrimary: boolean;
+}
+
+export interface ProductVariantDto {
+  id: string;
+  size: string;
+  colour: string;
+  colourHex: string | null;
+  sku: string;
+  priceOverride: number | null;
+  stockQty: number;
+  lowStockThreshold: number;
+}
+
+export interface SizeChartRowDto {
+  size: string;
+  chest?: string;
+  length?: string;
+  shoulder?: string;
+  waist?: string;
+}
+
+export interface ProductDetailDto {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  fabricGsm: string | null;
+  basePrice: number;
+  compareAtPrice: number | null;
+  discountPercent: number;
+  isNewArrival: boolean;
+  isBestSeller: boolean;
+  isHotDeal: boolean;
+  hotDealEndsAt: string | null;
+  sizeChart: SizeChartRowDto[] | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  category: {
+    id: string;
+    name: string;
+    slug: string;
+  } | null;
+  images: ProductImageDto[];
+  variants: ProductVariantDto[];
+  ratingSummary: {
+    average: number;
+    count: number;
+  };
+}
+
+export interface ProductReviewItemDto {
+  id: string;
+  reviewerName: string;
+  rating: number;
+  text: string;
+  isVerifiedPurchase: boolean;
+  createdAt: string;
+}
+
+export interface ProductReviewsResponseDto {
+  summary: {
+    average: number;
+    count: number;
+  };
+  items: ProductReviewItemDto[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface SearchSuggestResponseDto {
+  items: z.infer<typeof productCardSchema>[];
+  popularQueries: string[];
+}

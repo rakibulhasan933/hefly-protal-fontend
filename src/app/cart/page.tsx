@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { CartClient } from "@/components/shop/cart-client";
+import { fetchPublicSettings } from "@/lib/api";
+
+export const metadata: Metadata = {
+  title: "Shopping Cart",
+  robots: { index: false, follow: false },
+};
+
+export default async function CartPage() {
+  const publicSettings = await fetchPublicSettings();
+
+  return (
+    <div className="mx-auto max-w-[1320px] px-3 py-6 sm:px-5 sm:py-8">
+      <div className="border-b border-border pb-4">
+        <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+          Bag
+        </p>
+        <h1 className="mt-1 text-2xl font-black tracking-tight uppercase sm:text-3xl">
+          Your Shopping Cart
+        </h1>
+      </div>
+
+      <div className="mt-6">
+        <CartClient publicSettings={publicSettings} />
+      </div>
+    </div>
+  );
+}

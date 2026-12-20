@@ -82,3 +82,71 @@
     outline-offset: 2px;
   }
 }
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Same-picture hover highlight only (no image swap, design-system.md §7.2 & §11) */
+.hefly-card-media {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg);
+}
+
+.hefly-card-media img {
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease;
+}
+
+.hefly-card-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 0px solid rgba(255, 255, 255, 0.85);
+  transition: border-width 0.3s ease;
+}
+
+.hefly-card-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.65s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hefly-product-card {
+    transition: box-shadow 0.35s ease, transform 0.35s ease;
+  }
+  .hefly-product-card:hover {
+    box-shadow: 0 14px 32px rgba(17, 17, 17, 0.12);
+    transform: translateY(-2px);
+  }
+  .hefly-product-card:hover .hefly-card-media img {
+    transform: scale(1.045);
+    filter: brightness(1.04) contrast(1.03);
+  }
+  .hefly-product-card:hover .hefly-card-media::after {
+    border-width: 6px;
+  }
+  .hefly-product-card:hover .hefly-card-shine {
+    transform: translateX(120%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hefly-card-media img,
+  .hefly-card-media::after,
+  .hefly-card-shine,
+  .hefly-product-card {
+    transition: none !important;
+    transform: none !important;
+  }
+}

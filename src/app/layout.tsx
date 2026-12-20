@@ -1,5 +1,11 @@
 import type { Metadata } from "next";
 import { Archivo } from "next/font/google";
+import { Footer } from "@/components/layout/footer";
+import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { Navbar } from "@/components/layout/navbar";
+import { WhatsappFab } from "@/components/layout/whatsapp-fab";
+import { AppProviders } from "@/components/providers/app-providers";
+import { fetchPublicCategories, fetchPublicSettings } from "@/lib/api";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -10,16 +16,42 @@ const archivo = Archivo({
 });
 
 export const metadata: Metadata = {
-  title: "Hefly — Premium Clothing",
+  title: {
+    default: "Hefly — Premium Clothing",
+    template: "%s | Hefly",
+  },
   description:
     "Premium clothing in Bangladesh. Cash on Delivery and fast nationwide delivery.",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+  ),
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const [publicSettings, categories] = await Promise.all([
+    fetchPublicSettings(),
+    fetchPublicCategories(),
+  ]);
+
   return (
     <html lang="en" className={`${archivo.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-background text-foreground font-sans">
-        {children}
+        <AppProviders publicSettings={publicSettings}>
+          <Navbar
+            categories={categories}
+            brandName={publicSettings.shopContact.brandName}
+          />
+          <main className="flex-1">{children}</main>
+          <Footer publicSettings={publicSettings} categories={categories} />
+          <MobileBottomNav />
+          <WhatsappFab
+            whatsappNumber={publicSettings.shopContact.whatsappNumber}
+          />
+        </AppProviders>
       </body>
     </html>
   );
