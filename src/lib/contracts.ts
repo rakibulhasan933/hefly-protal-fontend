@@ -234,3 +234,110 @@ export const customerAuthResponseSchema = authTokensSchema.extend({
 export type CustomerAuthResponseDto = z.infer<
   typeof customerAuthResponseSchema
 >;
+
+export const COUPON_TYPES = ["percent", "fixed", "free_delivery"] as const;
+export type CouponType = (typeof COUPON_TYPES)[number];
+
+export const orderItemSnapshotSchema = z.object({
+  id: z.string().uuid(),
+  productId: z.string().uuid(),
+  variantId: z.string().uuid(),
+  nameSnapshot: z.string(),
+  size: z.string(),
+  colour: z.string(),
+  unitPrice: z.number().int().nonnegative(),
+  qty: z.number().int().positive(),
+  lineTotal: z.number().int().nonnegative(),
+  imageUrlSnapshot: z.string().nullable(),
+});
+export type OrderItemSnapshotDto = z.infer<typeof orderItemSnapshotSchema>;
+
+export const orderConfirmationSchema = z.object({
+  id: z.string().uuid(),
+  orderNumber: z.string(),
+  status: z.enum(ORDER_STATUSES),
+  subtotal: z.number().int().nonnegative(),
+  deliveryCharge: z.number().int().nonnegative(),
+  discountTotal: z.number().int().nonnegative(),
+  grandTotal: z.number().int().nonnegative(),
+  paymentMethod: z.enum(PAYMENT_METHODS),
+  paymentStatus: z.enum(PAYMENT_STATUSES),
+  deliveryZone: z.enum(DELIVERY_ZONES),
+  needsReview: z.boolean(),
+  createdAt: z.string(),
+  items: z.array(orderItemSnapshotSchema),
+});
+export type OrderConfirmationDto = z.infer<typeof orderConfirmationSchema>;
+
+export const trackOrderResponseSchema = z.object({
+  orderNumber: z.string(),
+  status: z.enum(ORDER_STATUSES),
+  paymentMethod: z.enum(PAYMENT_METHODS),
+  paymentStatus: z.enum(PAYMENT_STATUSES),
+  subtotal: z.number().int().nonnegative(),
+  deliveryCharge: z.number().int().nonnegative(),
+  discountTotal: z.number().int().nonnegative(),
+  grandTotal: z.number().int().nonnegative(),
+  courierProvider: z.string().nullable(),
+  trackingCode: z.string().nullable(),
+  createdAt: z.string(),
+  items: z.array(
+    orderItemSnapshotSchema.omit({ productId: true, variantId: true }),
+  ),
+  statusHistory: z.array(
+    z.object({
+      fromStatus: z.enum(ORDER_STATUSES).nullable(),
+      toStatus: z.enum(ORDER_STATUSES),
+      actor: z.enum(["system", "customer", "admin", "courier"]),
+      note: z.string().nullable(),
+      createdAt: z.string(),
+    }),
+  ),
+});
+export type TrackOrderResponseDto = z.infer<typeof trackOrderResponseSchema>;
+
+export const cartResponseSchema = z.object({
+  id: z.string().uuid(),
+  items: z.array(
+    z.object({
+      id: z.string().uuid(),
+      variantId: z.string().uuid(),
+      productId: z.string().uuid(),
+      productName: z.string(),
+      productSlug: z.string(),
+      size: z.string(),
+      colour: z.string(),
+      sku: z.string(),
+      unitPrice: z.number().int().nonnegative(),
+      qty: z.number().int().positive(),
+      stockQty: z.number().int().nonnegative(),
+      lineTotal: z.number().int().nonnegative(),
+      imageUrl: z.string().nullable(),
+    }),
+  ),
+  subtotal: z.number().int().nonnegative(),
+  totalItems: z.number().int().nonnegative(),
+});
+export type CartResponseDto = z.infer<typeof cartResponseSchema>;
+
+export const couponEvaluationSchema = z.object({
+  couponId: z.string().uuid(),
+  code: z.string(),
+  type: z.enum(COUPON_TYPES),
+  discountTotalPaisa: z.number().int().nonnegative(),
+  freeDelivery: z.boolean(),
+});
+export type CouponEvaluationDto = z.infer<typeof couponEvaluationSchema>;
+
+export const customerAddressSchema = z.object({
+  id: z.string().uuid(),
+  label: z.string(),
+  recipientName: z.string(),
+  phone: z.string(),
+  addressLine: z.string(),
+  area: z.string(),
+  district: z.string(),
+  zone: z.enum(DELIVERY_ZONES),
+  isDefault: z.boolean(),
+});
+export type CustomerAddressDto = z.infer<typeof customerAddressSchema>;
