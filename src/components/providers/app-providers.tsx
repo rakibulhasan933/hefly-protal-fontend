@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { AuthProvider } from "@/components/auth/auth-provider";
 import { CartProvider } from "@/components/cart/cart-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { captureCampaignSource } from "@/lib/campaign";
@@ -21,10 +22,12 @@ export function AppProviders({
   publicSettings: PublicSettingsDto;
 }) {
   return (
-    <CartProvider publicSettings={publicSettings}>
-      <CampaignCapture />
-      {children}
-      <Toaster position="top-center" />
-    </CartProvider>
+    <AuthProvider>
+      <CartProvider publicSettings={publicSettings}>
+        <CampaignCapture />
+        {children}
+        <Toaster position="top-center" />
+      </CartProvider>
+    </AuthProvider>
   );
 }

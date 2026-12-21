@@ -14,6 +14,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-provider";
 import { useCart } from "@/components/cart/cart-provider";
 import { shopProxyFetch } from "@/lib/api";
 import {
@@ -52,6 +53,8 @@ export function Navbar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user } = useAuth();
+  const firstName = user ? user.name.trim().split(/\s+/)[0] : null;
   const {
     totalItems,
     wishlist,
@@ -253,9 +256,14 @@ export function Navbar({
               <Link
                 href="/account"
                 aria-label="Account"
-                className="hidden sm:inline-flex size-11 items-center justify-center hover:bg-muted"
+                className="hidden sm:inline-flex min-h-11 items-center gap-1.5 px-2.5 hover:bg-muted"
               >
-                <User className="size-5" strokeWidth={1.9} />
+                <User className="size-5 shrink-0" strokeWidth={1.9} />
+                {firstName && (
+                  <span className="max-w-24 truncate text-xs font-bold uppercase tracking-wider">
+                    {firstName}
+                  </span>
+                )}
               </Link>
 
               <button
@@ -281,7 +289,10 @@ export function Navbar({
               <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
                 {[
                   ...navItems,
-                  { href: "/account", label: "MY ACCOUNT" },
+                  {
+                    href: "/account",
+                    label: firstName ? `MY ACCOUNT (${firstName})` : "MY ACCOUNT",
+                  },
                 ].map((item) => (
                   <Link
                     key={item.href}

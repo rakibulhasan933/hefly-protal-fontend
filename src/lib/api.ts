@@ -244,3 +244,53 @@ export async function shopProxyFetch<T>(
 
   return payload as T;
 }
+
+export async function authProxyFetch<T>(
+  authPath: string,
+  init?: RequestInit,
+): Promise<T> {
+  const path = authPath.startsWith("/") ? authPath : `/${authPath}`;
+  const res = await fetch(`/api/auth${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+  });
+
+  const retryHeader = res.headers.get("retry-after");
+  const retryAfterSeconds = retryHeader
+    ? Number.parseInt(retryHeader, 10)
+    : undefined;
+
+  let payload: unknown = null;
+  const text = await res.text();
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = null;
+    }
+  }
+
+  if (!res.ok) {
+    const errObj =
+      payload && typeof payload === "object"
+        ? (payload as { message?: string | string[]; code?: string })
+        : null;
+    const rawMsg = errObj?.message;
+    const message = Array.isArray(rawMsg)
+      ? rawMsg.join(", ")
+      : rawMsg || "Something went wrong. Please try again.";
+    throw new ShopApiError({
+      statusCode: res.status,
+      message,
+      code: errObj?.code,
+      retryAfterSeconds: Number.isFinite(retryAfterSeconds)
+        ? retryAfterSeconds
+        : undefined,
+    });
+  }
+
+  return payload as T;
+}

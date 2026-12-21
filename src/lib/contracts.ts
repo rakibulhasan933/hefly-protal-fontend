@@ -425,3 +425,85 @@ export interface SearchSuggestResponseDto {
   items: z.infer<typeof productCardSchema>[];
   popularQueries: string[];
 }
+
+export interface NotificationPrefsDto {
+  orderEmail: boolean;
+  promoEmail: boolean;
+  smsUpdates: boolean;
+}
+
+export interface CustomerProfileDto {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  preferredSize: string | null;
+  notificationPrefs: NotificationPrefsDto;
+  createdAt: string;
+}
+
+export interface CustomerOrderSummaryDto {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  subtotal: number;
+  deliveryCharge: number;
+  discountTotal: number;
+  grandTotal: number;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  courierProvider: string | null;
+  trackingCode: string | null;
+  createdAt: string;
+  items: OrderItemSnapshotDto[];
+}
+
+export interface CustomerOrdersResponseDto {
+  items: CustomerOrderSummaryDto[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface CustomerOrderDetailDto extends CustomerOrderSummaryDto {
+  deliveryZone: DeliveryZone;
+  shippingSnapshot: {
+    recipientName: string;
+    phone: string;
+    addressLine: string;
+    area: string;
+    district: string;
+    zone: DeliveryZone;
+  };
+  statusHistory: Array<{
+    fromStatus: OrderStatus | null;
+    toStatus: OrderStatus;
+    actor: "system" | "customer" | "admin" | "courier";
+    note: string | null;
+    createdAt: string;
+  }>;
+}
+
+export interface ReturnRequestItemDto {
+  orderItemId: string;
+  variantId: string;
+  qty: number;
+  desiredSize?: string;
+  desiredColour?: string;
+}
+
+export interface ReturnRequestDto {
+  id: string;
+  orderId: string;
+  customerId: string;
+  type: ReturnType;
+  reason: string;
+  items: ReturnRequestItemDto[];
+  status: ReturnStatus;
+  adminNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+}

@@ -15,6 +15,7 @@ import {
   Star,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/components/auth/auth-provider";
 import { useCart } from "@/components/cart/cart-provider";
 import {
   Accordion,
@@ -52,6 +53,7 @@ export function ProductDetailClient({
   publicSettings: PublicSettingsDto;
 }) {
   const router = useRouter();
+  const { user } = useAuth();
   const { addItem, isWishlisted, toggleWishlist } = useCart();
 
   const images = product.images;
@@ -70,13 +72,27 @@ export function ProductDetailClient({
   const firstAvailable =
     product.variants.find((v) => v.stockQty > 0) ?? product.variants[0];
 
-  const [selectedColour, setSelectedColour] = React.useState<string>(
-    firstAvailable?.colour ?? "",
-  );
-  const [selectedVariantId, setSelectedVariantId] = React.useState<string>(
-    firstAvailable?.id ?? "",
+  const preferredSize = user?.preferredSize ?? null;
+  const preferredVariant = React.useMemo(() => {
+    if (!preferredSize) return null;
+    const target = preferredSize.trim().toUpperCase();
+    return (
+      product.variants.find(
+        (v) => v.size.toUpperCase() === target && v.stockQty > 0,
+      ) ?? null
+    );
+  }, [product.variants, preferredSize]);
+
+  const [pickedColour, setPickedColour] = React.useState<string | null>(null);
+  const [pickedVariantId, setPickedVariantId] = React.useState<string | null>(
+    null,
   );
   const [qty, setQty] = React.useState(1);
+
+  const selectedColour =
+    pickedColour ?? preferredVariant?.colour ?? firstAvailable?.colour ?? "";
+  const selectedVariantId =
+    pickedVariantId ?? preferredVariant?.id ?? firstAvailable?.id ?? "";
 
   const variantsForColour = React.useMemo(
     () =>
@@ -95,11 +111,19 @@ export function ProductDetailClient({
   const maxQty = selectedVariant ? Math.max(1, selectedVariant.stockQty) : 1;
 
   const handleColourChange = (colour: string) => {
-    setSelectedColour(colour);
+    setPickedColour(colour);
     const matches = product.variants.filter((v) => v.colour === colour);
-    const pick = matches.find((v) => v.stockQty > 0) ?? matches[0];
+    const targetSize = user?.preferredSize?.trim().toUpperCase();
+    const pick =
+      (targetSize
+        ? matches.find(
+            (v) => v.size.toUpperCase() === targetSize && v.stockQty > 0,
+          )
+        : undefined) ??
+      matches.find((v) => v.stockQty > 0) ??
+      matches[0];
     if (pick) {
-      setSelectedVariantId(pick.id);
+      setPickedVariantId(pick.id);
       setQty(1);
     }
   };
@@ -160,18 +184,12 @@ export function ProductDetailClient({
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (reviewText.trim().length < 4) {
-      toast.error("Please write at least a short sentence for your review.");
+    if (!user) {
+      toast.error("Please sign in to your account to submit a review.");
       return;
     }
-
-    const token =
-      typeof window !== "undefined"
-        ? window.localStorage.getItem("hefly_customer_access_token")
-        : null;
-
-    if (!token) {
-      toast.error("Please sign in to your account to submit a review.");
+    if (reviewText.trim().length < 4) {
+      toast.error("Please write at least a short sentence for your review.");
       return;
     }
 
@@ -181,7 +199,6 @@ export function ProductDetailClient({
         `/products/${encodeURIComponent(product.slug)}/reviews`,
         {
           method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
           body: JSON.stringify({
             rating: reviewRating,
             text: reviewText.trim(),
@@ -400,7 +417,7 @@ export function ProductDetailClient({
                       type="button"
                       disabled={soldOut}
                       onClick={() => {
-                        setSelectedVariantId(variant.id);
+                        setPickedVariantId(variant.id);
                         setQty(1);
                       }}
                       className={cn(
@@ -597,6 +614,18 @@ export function ProductDetailClient({
             <h3 className="text-sm font-extrabold uppercase tracking-wider">
               Write a Review
             </h3>
+
+            {!user && (
+              <p className="border border-border bg-white p-3 text-xs text-muted-foreground">
+                <Link
+                  href="/account"
+                  className="font-bold text-foreground underline underline-offset-4"
+                >
+                  Sign in
+                </Link>{" "}
+                with your account to post a review.
+              </p>
+            )}
 
             <div>
               <p className="text-xs font-bold uppercase text-muted-foreground">

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2, Tag, X } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/components/auth/auth-provider";
 import { useCart } from "@/components/cart/cart-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ import {
   BD_PHONE_REGEX,
   formatBdtPaisa,
   type CouponEvaluationDto,
+  type CustomerAddressDto,
   type DeliveryZone,
   type OrderConfirmationDto,
   type PublicSettingsDto,
@@ -29,10 +31,15 @@ export function CheckoutClient({
   publicSettings: PublicSettingsDto;
 }) {
   const router = useRouter();
+  const { user } = useAuth();
   const { items, subtotalPaisa, clearCart } = useCart();
 
   const [formToken, setFormToken] = React.useState<string>("");
   const [honeypot, setHoneypot] = React.useState<string>("");
+  const [savedAddresses, setSavedAddresses] = React.useState<
+    CustomerAddressDto[]
+  >([]);
+  const [selectedAddressId, setSelectedAddressId] = React.useState<string>("");
 
   const [recipientName, setRecipientName] = React.useState("");
   const [phone, setPhone] = React.useState("");
@@ -42,6 +49,7 @@ export function CheckoutClient({
   const [district, setDistrict] = React.useState("Dhaka");
   const [deliveryZone, setDeliveryZone] =
     React.useState<DeliveryZone>("inside_dhaka");
+  const prefilledUserRef = React.useRef<string | null>(null);
 
   const defaultMethod = publicSettings.paymentMethods.codEnabled
     ? "cod"
@@ -74,6 +82,54 @@ export function CheckoutClient({
       active = false;
     };
   }, []);
+
+  const applySavedAddress = React.useCallback((addr: CustomerAddressDto) => {
+    setSelectedAddressId(addr.id);
+    setRecipientName(addr.recipientName);
+    setPhone(addr.phone);
+    setAddressLine(addr.addressLine);
+    setArea(addr.area);
+    setDistrict(addr.district);
+    setDeliveryZone(addr.zone);
+  }, []);
+
+  React.useEffect(() => {
+    if (!user?.id || prefilledUserRef.current === user.id) return;
+    prefilledUserRef.current = user.id;
+    let active = true;
+
+    shopProxyFetch<CustomerAddressDto[]>("/account/addresses")
+      .then((list) => {
+        if (!active) return;
+        const addrs = Array.isArray(list) ? list : [];
+        setSavedAddresses(addrs);
+        const def = addrs.find((a) => a.isDefault) ?? addrs[0];
+        if (def) {
+          setSelectedAddressId(def.id);
+          setRecipientName((prev) => prev || def.recipientName);
+          setPhone((prev) => prev || def.phone);
+          setEmail((prev) => prev || user.email);
+          setAddressLine((prev) => prev || def.addressLine);
+          setArea((prev) => prev || def.area);
+          setDistrict((prev) => (prev === "Dhaka" ? def.district : prev));
+          setDeliveryZone(def.zone);
+        } else {
+          setRecipientName((prev) => prev || user.name);
+          setPhone((prev) => prev || user.phone || "");
+          setEmail((prev) => prev || user.email);
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setRecipientName((prev) => prev || user.name);
+        setPhone((prev) => prev || user.phone || "");
+        setEmail((prev) => prev || user.email);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const baseDeliveryCharge =
     deliveryZone === "inside_dhaka"
@@ -164,16 +220,10 @@ export function CheckoutClient({
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-      const token =
-        typeof window !== "undefined"
-          ? window.localStorage.getItem("hefly_customer_access_token")
-          : null;
-
       const order = await shopProxyFetch<OrderConfirmationDto>("/orders", {
         method: "POST",
         headers: {
           "Idempotency-Key": idempotencyKey,
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           recipientName: recipientName.trim(),
@@ -275,6 +325,31 @@ export function CheckoutClient({
           <h2 className="text-sm font-extrabold uppercase tracking-wider border-b border-border pb-3">
             1. Delivery Details
           </h2>
+
+          {savedAddresses.length > 0 && (
+            <div className="space-y-2 border border-border bg-background/40 p-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Saved Addresses
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {savedAddresses.map((addr) => (
+                  <button
+                    key={addr.id}
+                    type="button"
+                    onClick={() => applySavedAddress(addr)}
+                    className={cn(
+                      "min-h-9 border px-3 text-xs font-bold uppercase transition-colors",
+                      selectedAddressId === addr.id
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-white hover:bg-muted",
+                    )}
+                  >
+                    {addr.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
