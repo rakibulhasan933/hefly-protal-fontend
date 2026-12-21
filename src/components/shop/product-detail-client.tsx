@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { ShopApiError, shopProxyFetch } from "@/lib/api";
+import { generateTrackingEventId, trackShopFunnelEvent } from "@/lib/tracking";
 import {
   formatBdtPaisa,
   type ProductCardDto,
@@ -58,6 +59,28 @@ export function ProductDetailClient({
 
   const images = product.images;
   const [activeImageIdx, setActiveImageIdx] = React.useState(0);
+  const viewedProductRef = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    if (viewedProductRef.current === product.id) return;
+    viewedProductRef.current = product.id;
+    trackShopFunnelEvent({
+      eventName: "ViewContent",
+      eventId: generateTrackingEventId("vc"),
+      valuePaisa: product.basePrice,
+      contentIds: [product.id],
+      contentName: product.name,
+      numItems: 1,
+      items: [
+        {
+          item_id: product.id,
+          item_name: product.name,
+          price: Math.round(product.basePrice / 100),
+          quantity: 1,
+        },
+      ],
+    });
+  }, [product.id, product.basePrice, product.name]);
 
   const uniqueColours = React.useMemo(() => {
     const map = new Map<string, string | null>();
@@ -168,6 +191,23 @@ export function ProductDetailClient({
       },
       { openDrawer: !goCheckout },
     );
+
+    trackShopFunnelEvent({
+      eventName: "AddToCart",
+      eventId: generateTrackingEventId("atc"),
+      valuePaisa: activePrice * qty,
+      contentIds: [product.id],
+      contentName: product.name,
+      numItems: qty,
+      items: [
+        {
+          item_id: product.id,
+          item_name: product.name,
+          price: Math.round(activePrice / 100),
+          quantity: qty,
+        },
+      ],
+    });
 
     if (goCheckout) {
       router.push("/checkout");

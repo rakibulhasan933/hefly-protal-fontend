@@ -1,6 +1,7 @@
 import {
   HOMEPAGE_SECTION_KEYS,
   SHOP_SORT_OPTIONS,
+  type AiRecommendationsResponseDto,
   type CategoryPublicDto,
   type HomeContentDto,
   type PaginatedProductsResponseDto,
@@ -58,6 +59,13 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettingsDto = {
     address: "Dhaka, Bangladesh",
   },
   turnstileEnabled: false,
+  aiAssistantEnabled: true,
+  tracking: {
+    gtmContainerId: "",
+    metaPixelId: "",
+    ga4MeasurementId: "",
+    googleSiteVerification: "",
+  },
 };
 
 export function getFallbackHomeContent(): HomeContentDto {
@@ -195,6 +203,20 @@ export async function fetchProductReviews(
       meta: { page, limit, total: 0, totalPages: 0 },
     }
   );
+}
+
+export async function fetchAiRecommendations(
+  productSlug?: string,
+  limit = 4,
+): Promise<AiRecommendationsResponseDto> {
+  const qs = new URLSearchParams();
+  if (productSlug) qs.set("productSlug", productSlug);
+  qs.set("limit", String(limit));
+  const data = await serverFetchJson<AiRecommendationsResponseDto>(
+    `/ai/recommendations?${qs.toString()}`,
+    { revalidate: 60 },
+  );
+  return data ?? { items: [], strategy: "trending" };
 }
 
 export async function shopProxyFetch<T>(

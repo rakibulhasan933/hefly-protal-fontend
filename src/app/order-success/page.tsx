@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, PackageSearch } from "lucide-react";
 import { formatBdtPaisa, type OrderConfirmationDto } from "@/lib/contracts";
+import { trackShopFunnelEvent } from "@/lib/tracking";
 
 function subscribeNoop() {
   return () => {};
@@ -45,6 +46,32 @@ function OrderSuccessBody() {
   }, [rawOrder, queryOrder]);
 
   const displayOrderNumber = order?.orderNumber || queryOrder;
+
+  React.useEffect(() => {
+    if (!order) return;
+    const guardKey = `hefly_purchase_tracked_${order.orderNumber}`;
+    try {
+      if (window.sessionStorage.getItem(guardKey)) return;
+      window.sessionStorage.setItem(guardKey, "1");
+    } catch {
+      // Ignore storage failures
+    }
+
+    trackShopFunnelEvent({
+      eventName: "Purchase",
+      eventId: order.orderNumber,
+      valuePaisa: order.grandTotal,
+      contentIds: order.items.map((i) => i.productId),
+      numItems: order.items.reduce((acc, i) => acc + i.qty, 0),
+      items: order.items.map((i) => ({
+        item_id: i.productId,
+        item_name: i.nameSnapshot,
+        price: Math.round(i.unitPrice / 100),
+        quantity: i.qty,
+      })),
+      sendServerCapi: false,
+    });
+  }, [order]);
 
   return (
     <div className="mx-auto max-w-2xl px-3 py-10 sm:px-5">

@@ -64,11 +64,47 @@ export const HOMEPAGE_SECTION_KEYS = [
   "best_sellers",
   "hot_deals",
   "trust",
+  "collection_banner",
   "story",
   "voices",
   "gallery",
 ] as const;
 export type HomepageSectionKey = (typeof HOMEPAGE_SECTION_KEYS)[number];
+
+export const TRUST_ICON_KEYS = [
+  "banknote",
+  "refresh_cw",
+  "truck",
+  "phone",
+  "shield_check",
+  "sparkles",
+] as const;
+export type TrustIconKey = (typeof TRUST_ICON_KEYS)[number];
+
+export interface CollectionBannerConfig {
+  headline?: string;
+  imageUrl?: string;
+  ctaLabel?: string;
+  ctaLink?: string;
+}
+
+export interface StoryConfig {
+  heading?: string;
+  caption?: string;
+  imageUrl?: string;
+  ctaLabel?: string;
+  ctaLink?: string;
+  stats?: Array<{ label: string; value: string }>;
+}
+
+export interface TrustSectionConfig {
+  items?: Array<{ icon: TrustIconKey; label: string }>;
+}
+
+export interface GalleryConfig {
+  heading?: string;
+  items?: Array<{ imageUrl: string; alt?: string; productSlug?: string }>;
+}
 
 export const BD_PHONE_REGEX = /^(?:\+?88)?01[3-9]\d{8}$/;
 
@@ -127,6 +163,20 @@ export const publicSettingsSchema = z.object({
     address: z.string(),
   }),
   turnstileEnabled: z.boolean(),
+  aiAssistantEnabled: z.boolean().default(true),
+  tracking: z
+    .object({
+      gtmContainerId: z.string(),
+      metaPixelId: z.string(),
+      ga4MeasurementId: z.string(),
+      googleSiteVerification: z.string(),
+    })
+    .default({
+      gtmContainerId: "",
+      metaPixelId: "",
+      ga4MeasurementId: "",
+      googleSiteVerification: "",
+    }),
 });
 export type PublicSettingsDto = z.infer<typeof publicSettingsSchema>;
 
@@ -506,4 +556,53 @@ export interface ReturnRequestDto {
   adminNote: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export const aiChatMessageSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string().trim().min(1).max(1000),
+});
+export type AiChatMessageDto = z.infer<typeof aiChatMessageSchema>;
+
+export const aiChatRequestSchema = z.object({
+  message: z.string().trim().min(1).max(500),
+  history: z.array(aiChatMessageSchema).max(6).optional(),
+  currentProductSlug: z.string().trim().max(180).optional(),
+});
+export type AiChatRequestDto = z.infer<typeof aiChatRequestSchema>;
+
+export interface AiChatResponseDto {
+  reply: string;
+  products: ProductCardDto[];
+  provider: "gateway" | "fallback";
+}
+
+export interface AiRecommendationsResponseDto {
+  items: ProductCardDto[];
+  strategy: "personalized" | "similar" | "trending";
+}
+
+export interface MarketingBrowserEventDto {
+  eventName: "ViewContent" | "AddToCart" | "InitiateCheckout";
+  eventId: string;
+  eventSourceUrl?: string;
+  fbp?: string;
+  fbc?: string;
+  email?: string;
+  phone?: string;
+  currency?: string;
+  valuePaisa?: number;
+  contentIds?: string[];
+  contentName?: string;
+  numItems?: number;
+}
+
+export interface CartLeadCaptureDto {
+  guestToken?: string;
+  name?: string;
+  email?: string;
+  phone?: string;
+  marketingConsent?: boolean;
+  campaignSource?: CampaignSourceDto;
+  items: Array<{ variantId: string; qty: number }>;
 }

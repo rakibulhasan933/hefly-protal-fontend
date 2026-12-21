@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ProductCard } from "@/components/shop/product-card";
+import { RecommendedProducts } from "@/components/shop/recommended-products";
 import { ProductDetailClient } from "@/components/shop/product-detail-client";
 import {
+  fetchAiRecommendations,
   fetchProductBySlug,
   fetchProductReviews,
   fetchPublicProducts,
@@ -46,18 +47,20 @@ export default async function ProductPage({
     notFound();
   }
 
-  const [reviews, publicSettings, relatedData] = await Promise.all([
+  const [reviews, publicSettings, relatedData, aiRecs] = await Promise.all([
     fetchProductReviews(slug, 1, 10),
     fetchPublicSettings(),
     fetchPublicProducts({
       category: product.category?.slug,
       limit: 5,
     }),
+    fetchAiRecommendations(slug, 4),
   ]);
 
   const related = relatedData.items
     .filter((p) => p.id !== product.id)
     .slice(0, 4);
+  const recommendedItems = aiRecs.items.length > 0 ? aiRecs.items : related;
 
   const inStockAny = product.variants.some((v) => v.stockQty > 0);
   const productJsonLd = {
@@ -130,20 +133,12 @@ export default async function ProductPage({
         publicSettings={publicSettings}
       />
 
-      {related.length > 0 && (
-        <section>
-          <div className="border-b border-border pb-3">
-            <h2 className="text-xl font-black uppercase tracking-tight">
-              You May Also Like
-            </h2>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {related.map((item) => (
-              <ProductCard key={item.id} product={item} />
-            ))}
-          </div>
-        </section>
-      )}
+      <RecommendedProducts
+        title="Recommended For You"
+        productSlug={product.slug}
+        initialItems={recommendedItems}
+        limit={4}
+      />
     </div>
   );
 }

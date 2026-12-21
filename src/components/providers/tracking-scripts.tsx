@@ -1,0 +1,69 @@
+"use client";
+
+import Script from "next/script";
+import * as React from "react";
+import { ensureMetaCookies } from "@/lib/tracking";
+import type { PublicSettingsDto } from "@/lib/contracts";
+
+const GTM_ID_REGEX = /^GTM-[A-Z0-9]+$/i;
+const GA4_ID_REGEX = /^G-[A-Z0-9]+$/i;
+const PIXEL_ID_REGEX = /^\d{5,25}$/;
+
+export function TrackingScripts({
+  tracking,
+}: {
+  tracking: PublicSettingsDto["tracking"];
+}) {
+  React.useEffect(() => {
+    ensureMetaCookies();
+  }, []);
+
+  const gtmId = GTM_ID_REGEX.test(tracking.gtmContainerId)
+    ? tracking.gtmContainerId.trim()
+    : "";
+  const pixelId = PIXEL_ID_REGEX.test(tracking.metaPixelId)
+    ? tracking.metaPixelId.trim()
+    : "";
+  const ga4Id = GA4_ID_REGEX.test(tracking.ga4MeasurementId)
+    ? tracking.ga4MeasurementId.trim()
+    : "";
+
+  // When GTM is active, GTM manages Meta Pixel / GA4 tags to avoid double-firing
+  const loadDirectPixel = Boolean(!gtmId && pixelId);
+  const loadDirectGa4 = Boolean(!gtmId && ga4Id);
+
+  return (
+    <>
+      <Script id="hefly-datalayer-init" strategy="afterInteractive">
+        {`window.dataLayer = window.dataLayer || [];`}
+      </Script>
+
+      {gtmId && (
+        <Script
+          id="hefly-gtm"
+          strategy="afterInteractive"
+          src={`https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(gtmId)}`}
+        />
+      )}
+
+      {loadDirectGa4 && (
+        <>
+          <Script
+            id="hefly-ga4-src"
+            strategy="afterInteractive"
+            src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga4Id)}`}
+          />
+          <Script id="hefly-ga4-init" strategy="afterInteractive">
+            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config',${JSON.stringify(ga4Id)});`}
+          </Script>
+        </>
+      )}
+
+      {loadDirectPixel && (
+        <Script id="hefly-meta-pixel" strategy="afterInteractive">
+          {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init',${JSON.stringify(pixelId)});fbq('track','PageView');`}
+        </Script>
+      )}
+    </>
+  );
+}

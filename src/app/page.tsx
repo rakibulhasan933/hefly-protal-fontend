@@ -5,6 +5,8 @@ import {
   Banknote,
   Phone,
   RefreshCw,
+  ShieldCheck,
+  Sparkles,
   Star,
   Truck,
 } from "lucide-react";
@@ -16,7 +18,12 @@ import { fetchHomeContent, fetchPublicSettings } from "@/lib/api";
 import {
   formatBdtPaisa,
   HOMEPAGE_SECTION_KEYS,
+  type CollectionBannerConfig,
+  type GalleryConfig,
   type HomepageSectionKey,
+  type StoryConfig,
+  type TrustIconKey,
+  type TrustSectionConfig,
 } from "@/lib/contracts";
 
 export const revalidate = 60;
@@ -49,7 +56,20 @@ export default async function HomePage() {
     address: settings.shopContact.address,
   };
 
+  const sectionMap = new Map(home.sections.map((s) => [s.key, s]));
+
+  const TRUST_ICONS: Record<TrustIconKey, typeof Banknote> = {
+    banknote: Banknote,
+    refresh_cw: RefreshCw,
+    truck: Truck,
+    phone: Phone,
+    shield_check: ShieldCheck,
+    sparkles: Sparkles,
+  };
+
   const renderSection = (key: HomepageSectionKey) => {
+    const sectionMeta = sectionMap.get(key);
+    const sectionConfig = (sectionMeta?.config ?? {}) as Record<string, unknown>;
     switch (key) {
       case "new_arrivals":
         if (home.newArrivals.length === 0) return null;
@@ -201,7 +221,21 @@ export default async function HomePage() {
           </section>
         );
 
-      case "trust":
+      case "trust": {
+        const cfg = sectionConfig as TrustSectionConfig;
+        const trustItems =
+          Array.isArray(cfg.items) && cfg.items.length > 0
+            ? cfg.items
+            : [
+                { icon: "banknote" as const, label: "Cash on Delivery" },
+                { icon: "refresh_cw" as const, label: "7-Day Size Exchange" },
+                { icon: "truck" as const, label: "Fast Nationwide Delivery" },
+                {
+                  icon: "phone" as const,
+                  label: `Hotline ${settings.shopContact.hotline}`,
+                },
+              ];
+
         return (
           <section
             key="trust"
@@ -209,39 +243,81 @@ export default async function HomePage() {
             className="mx-auto max-w-[1320px] px-3 pt-10 sm:px-5"
           >
             <div className="grid grid-cols-2 gap-3 border border-border bg-white sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-border">
-              <div className="flex items-center gap-3 p-4">
-                <Banknote className="size-5 shrink-0" strokeWidth={1.9} />
-                <span className="text-xs font-bold uppercase tracking-wide">
-                  Cash on Delivery
-                </span>
-              </div>
-              <div className="flex items-center gap-3 p-4">
-                <RefreshCw className="size-5 shrink-0" strokeWidth={1.9} />
-                <span className="text-xs font-bold uppercase tracking-wide">
-                  7-Day Size Exchange
-                </span>
-              </div>
-              <div className="flex items-center gap-3 p-4">
-                <Truck className="size-5 shrink-0" strokeWidth={1.9} />
-                <span className="text-xs font-bold uppercase tracking-wide">
-                  Fast Nationwide Delivery
-                </span>
-              </div>
-              <div className="flex items-center gap-3 p-4">
-                <Phone className="size-5 shrink-0" strokeWidth={1.9} />
-                <span className="text-xs font-bold uppercase tracking-wide">
-                  Hotline {settings.shopContact.hotline}
-                </span>
+              {trustItems.slice(0, 4).map((item, idx) => {
+                const Icon = TRUST_ICONS[item.icon] ?? Banknote;
+                return (
+                  <div key={`${item.icon}-${idx}`} className="flex items-center gap-3 p-4">
+                    <Icon className="size-5 shrink-0" strokeWidth={1.9} />
+                    <span className="text-xs font-bold uppercase tracking-wide">
+                      {item.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      }
+
+      case "collection_banner": {
+        const cfg = sectionConfig as CollectionBannerConfig;
+        const bannerImg =
+          cfg.imageUrl ||
+          home.banners[0]?.desktopImageUrl ||
+          home.newArrivals[0]?.primaryImageUrl ||
+          "";
+        if (!bannerImg) return null;
+        const headline = cfg.headline || "Seasonal Collection";
+        const ctaLabel = cfg.ctaLabel || "Explore Collection";
+        const ctaLink = cfg.ctaLink || "/shop";
+
+        return (
+          <section
+            key="collection_banner"
+            data-gsap-reveal
+            className="mx-auto max-w-[1320px] px-3 pt-10 sm:px-5 sm:pt-12"
+          >
+            <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full border border-border bg-white overflow-hidden">
+              <Image
+                src={bannerImg}
+                alt={headline}
+                fill
+                sizes="(max-width: 1320px) 100vw, 1320px"
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/50 to-transparent flex items-center p-6 sm:p-10">
+                <div className="max-w-md space-y-4">
+                  <h2 className="text-2xl font-black tracking-tight uppercase sm:text-4xl text-foreground">
+                    {headline}
+                  </h2>
+                  <Link
+                    href={ctaLink}
+                    className="inline-flex min-h-11 items-center gap-2 bg-primary px-5 text-xs font-bold uppercase tracking-wider text-primary-foreground hover:bg-primary/90"
+                  >
+                    <span>{ctaLabel}</span>
+                    <ArrowRight className="size-4" strokeWidth={1.9} />
+                  </Link>
+                </div>
               </div>
             </div>
           </section>
         );
+      }
 
       case "story": {
+        const cfg = sectionConfig as StoryConfig;
         const storyImage =
+          cfg.imageUrl ||
           home.banners[0]?.desktopImageUrl ||
           home.newArrivals[0]?.primaryImageUrl ||
           "/demo/jacket-placeholder.webp";
+        const heading =
+          cfg.heading || "Built in Dhaka. Tested for Daily Wear.";
+        const caption = cfg.caption || "";
+        const ctaLabel = cfg.ctaLabel || "Read Our Story";
+        const ctaLink = cfg.ctaLink || "/about";
+        const stats = Array.isArray(cfg.stats) ? cfg.stats.slice(0, 3) : [];
+
         return (
           <section
             key="story"
@@ -252,7 +328,7 @@ export default async function HomePage() {
               <div className="relative aspect-[4/3] w-full bg-background md:aspect-auto md:min-h-[300px]">
                 <Image
                   src={storyImage}
-                  alt="Hefly fabric craft"
+                  alt={heading}
                   fill
                   sizes="(max-width: 768px) 100vw, 50vw"
                   className="object-cover"
@@ -263,14 +339,33 @@ export default async function HomePage() {
                   05 / Our Craft
                 </p>
                 <h2 className="mt-2 text-2xl font-black tracking-tight uppercase sm:text-3xl">
-                  Built in Dhaka. Tested for Daily Wear.
+                  {heading}
                 </h2>
+                {caption && (
+                  <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+                    {caption}
+                  </p>
+                )}
+                {stats.length > 0 && (
+                  <div className="mt-4 grid grid-cols-3 gap-2 border-y border-border py-3">
+                    {stats.map((st, idx) => (
+                      <div key={idx}>
+                        <p className="text-sm font-black tabular-nums">
+                          {st.value}
+                        </p>
+                        <p className="text-[10px] font-bold uppercase text-muted-foreground">
+                          {st.label}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="mt-5">
                   <Link
-                    href="/about"
+                    href={ctaLink}
                     className="inline-flex min-h-11 items-center gap-2 border border-primary bg-primary px-5 text-xs font-bold uppercase tracking-wider text-primary-foreground hover:bg-primary/90"
                   >
-                    <span>Read Our Story</span>
+                    <span>{ctaLabel}</span>
                     <ArrowRight className="size-4" strokeWidth={1.9} />
                   </Link>
                 </div>
@@ -372,7 +467,12 @@ export default async function HomePage() {
         );
 
       case "gallery": {
-        const galleryItems = [
+        const cfg = sectionConfig as GalleryConfig;
+        const customItems =
+          Array.isArray(cfg.items) && cfg.items.length > 0
+            ? cfg.items
+            : null;
+        const fallbackItems = [
           ...home.newArrivals,
           ...home.bestSellers,
           ...home.hotDeals,
@@ -382,8 +482,16 @@ export default async function HomePage() {
               Boolean(p.primaryImageUrl) &&
               arr.findIndex((x) => x.id === p.id) === idx,
           )
-          .slice(0, 4);
+          .slice(0, 4)
+          .map((p) => ({
+            imageUrl: p.primaryImageUrl || "",
+            alt: p.name,
+            productSlug: p.slug,
+          }));
+
+        const galleryItems = customItems ?? fallbackItems;
         if (galleryItems.length === 0) return null;
+
         return (
           <section
             key="gallery"
@@ -392,7 +500,7 @@ export default async function HomePage() {
           >
             <div className="flex items-end justify-between gap-4 border-b border-border pb-4">
               <h2 className="text-xl font-black tracking-tight uppercase sm:text-2xl">
-                #WearHefly
+                {cfg.heading || "#WearHefly"}
               </h2>
               <Link
                 href="/shop"
@@ -402,16 +510,20 @@ export default async function HomePage() {
               </Link>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {galleryItems.map((item) => (
+              {galleryItems.map((item, idx) => (
                 <Link
-                  key={item.id}
-                  href={`/product/${item.slug}`}
+                  key={`${item.imageUrl}-${idx}`}
+                  href={
+                    item.productSlug
+                      ? `/product/${encodeURIComponent(item.productSlug)}`
+                      : "/shop"
+                  }
                   className="hefly-card-media relative aspect-square border border-border bg-white overflow-hidden"
                 >
-                  {item.primaryImageUrl && (
+                  {item.imageUrl && (
                     <Image
-                      src={item.primaryImageUrl}
-                      alt={item.name}
+                      src={item.imageUrl}
+                      alt={item.alt || "Hefly lookbook"}
                       fill
                       sizes="(max-width: 640px) 50vw, 25vw"
                       className="object-cover"

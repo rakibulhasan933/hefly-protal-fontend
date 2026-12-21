@@ -15,6 +15,12 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ShopApiError, shopProxyFetch } from "@/lib/api";
 import { readCampaignSource } from "@/lib/campaign";
 import {
+  generateTrackingEventId,
+  getMetaCookies,
+  getOrCreateGuestCartId,
+  trackShopFunnelEvent,
+} from "@/lib/tracking";
+import {
   BD_PHONE_REGEX,
   formatBdtPaisa,
   type CouponEvaluationDto,
@@ -66,6 +72,55 @@ export function CheckoutClient({
 
   const [submitting, setSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const checkoutTrackedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (items.length === 0 || checkoutTrackedRef.current) return;
+    checkoutTrackedRef.current = true;
+    trackShopFunnelEvent({
+      eventName: "InitiateCheckout",
+      eventId: generateTrackingEventId("ic"),
+      valuePaisa: subtotalPaisa,
+      contentIds: items.map((i) => i.productId),
+      numItems: items.reduce((acc, i) => acc + i.qty, 0),
+      items: items.map((i) => ({
+        item_id: i.productId,
+        item_name: i.productName,
+        price: Math.round(i.unitPrice / 100),
+        quantity: i.qty,
+      })),
+    });
+  }, [items, subtotalPaisa]);
+
+  // Step-1 checkout lead capture for abandoned-cart recovery
+  React.useEffect(() => {
+    if (items.length === 0) return;
+    const cleanPhone = phone.replace(/\s+/g, "");
+    const hasPhone = BD_PHONE_REGEX.test(cleanPhone);
+    const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+    if (!hasPhone && !hasEmail) return;
+
+    const timer = globalThis.setTimeout(() => {
+      const guestToken = getOrCreateGuestCartId();
+      void shopProxyFetch("/cart/capture-lead", {
+        method: "POST",
+        body: JSON.stringify({
+          guestToken: guestToken || undefined,
+          name: recipientName.trim() || undefined,
+          email: hasEmail ? email.trim().toLowerCase() : undefined,
+          phone: hasPhone ? cleanPhone : undefined,
+          marketingConsent: true,
+          campaignSource: readCampaignSource(),
+          items: items.map((i) => ({
+            variantId: i.variantId,
+            qty: i.qty,
+          })),
+        }),
+      }).catch(() => null);
+    }, 700);
+
+    return () => globalThis.clearTimeout(timer);
+  }, [items, phone, email, recipientName]);
 
   React.useEffect(() => {
     let active = true;
@@ -242,6 +297,8 @@ export function CheckoutClient({
             qty: i.qty,
           })),
           campaignSource: readCampaignSource(),
+          guestToken: getOrCreateGuestCartId() || undefined,
+          ...getMetaCookies(),
           website: honeypot,
           formToken: formToken || undefined,
         }),

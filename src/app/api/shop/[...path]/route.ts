@@ -16,6 +16,7 @@ const ALLOWED_GET_PATTERNS = [
   /^orders\/track$/,
   /^auth\/form-token$/,
   /^products\/[^/]+\/reviews$/,
+  /^ai\/recommendations$/,
   /^account\/profile$/,
   /^account\/addresses$/,
   /^account\/orders$/,
@@ -29,6 +30,9 @@ const ALLOWED_POST_PATTERNS = [
   /^orders$/,
   /^coupons\/validate$/,
   /^products\/[^/]+\/reviews$/,
+  /^ai\/chat$/,
+  /^marketing\/events$/,
+  /^cart\/capture-lead$/,
   /^account\/addresses$/,
   /^account\/orders\/[^/]+\/reorder$/,
   /^account\/wishlist$/,
@@ -123,7 +127,7 @@ async function forwardRequest(
       headers,
       body: bodyText,
       cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(16_000),
     });
   };
 

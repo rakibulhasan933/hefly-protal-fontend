@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Archivo } from "next/font/google";
 import { Footer } from "@/components/layout/footer";
+import { AiAssistantLoader } from "@/components/layout/ai-assistant-loader";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { Navbar } from "@/components/layout/navbar";
 import { WhatsappFab } from "@/components/layout/whatsapp-fab";
 import { AppProviders } from "@/components/providers/app-providers";
+import { TrackingScripts } from "@/components/providers/tracking-scripts";
 import { fetchPublicCategories, fetchPublicSettings } from "@/lib/api";
 import "./globals.css";
 
@@ -15,17 +17,24 @@ const archivo = Archivo({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Hefly — Premium Clothing",
-    template: "%s | Hefly",
-  },
-  description:
-    "Premium clothing in Bangladesh. Cash on Delivery and fast nationwide delivery.",
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
-  ),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const publicSettings = await fetchPublicSettings();
+  const siteVerification =
+    publicSettings.tracking?.googleSiteVerification?.trim() || undefined;
+
+  return {
+    title: {
+      default: "Hefly — Premium Clothing",
+      template: "%s | Hefly",
+    },
+    description:
+      "Premium clothing in Bangladesh. Cash on Delivery and fast nationwide delivery.",
+    metadataBase: new URL(
+      process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+    ),
+    ...(siteVerification ? { verification: { google: siteVerification } } : {}),
+  };
+}
 
 export default async function RootLayout({
   children,
@@ -48,9 +57,11 @@ export default async function RootLayout({
           <main className="flex-1">{children}</main>
           <Footer publicSettings={publicSettings} categories={categories} />
           <MobileBottomNav />
+          <AiAssistantLoader enabled={publicSettings.aiAssistantEnabled} />
           <WhatsappFab
             whatsappNumber={publicSettings.shopContact.whatsappNumber}
           />
+          <TrackingScripts tracking={publicSettings.tracking} />
         </AppProviders>
       </body>
     </html>
