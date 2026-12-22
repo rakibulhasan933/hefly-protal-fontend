@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,6 +11,8 @@ import {
   fetchPublicProducts,
   fetchPublicSettings,
 } from "@/lib/api";
+
+export const revalidate = 60;
 
 export async function generateMetadata({
   params,
@@ -36,31 +39,52 @@ export async function generateMetadata({
   };
 }
 
+async function ProductRecommendationsSection({
+  productId,
+  productSlug,
+  categorySlug,
+}: {
+  productId: string;
+  productSlug: string;
+  categorySlug?: string;
+}) {
+  const [aiRecs, relatedData] = await Promise.all([
+    fetchAiRecommendations(productSlug, 4),
+    fetchPublicProducts({
+      category: categorySlug,
+      limit: 5,
+    }),
+  ]);
+
+  const related = relatedData.items
+    .filter((p) => p.id !== productId)
+    .slice(0, 4);
+  const recommendedItems = aiRecs.items.length > 0 ? aiRecs.items : related;
+
+  return (
+    <RecommendedProducts
+      title="Recommended For You"
+      productSlug={productSlug}
+      initialItems={recommendedItems}
+      limit={4}
+    />
+  );
+}
+
 export default async function ProductPage({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = await fetchProductBySlug(slug);
+  const [product, reviews, publicSettings] = await Promise.all([
+    fetchProductBySlug(slug),
+    fetchProductReviews(slug, 1, 6),
+    fetchPublicSettings(),
+  ]);
   if (!product) {
     notFound();
   }
-
-  const [reviews, publicSettings, relatedData, aiRecs] = await Promise.all([
-    fetchProductReviews(slug, 1, 10),
-    fetchPublicSettings(),
-    fetchPublicProducts({
-      category: product.category?.slug,
-      limit: 5,
-    }),
-    fetchAiRecommendations(slug, 4),
-  ]);
-
-  const related = relatedData.items
-    .filter((p) => p.id !== product.id)
-    .slice(0, 4);
-  const recommendedItems = aiRecs.items.length > 0 ? aiRecs.items : related;
 
   const inStockAny = product.variants.some((v) => v.stockQty > 0);
   const productJsonLd = {
@@ -133,12 +157,27 @@ export default async function ProductPage({
         publicSettings={publicSettings}
       />
 
-      <RecommendedProducts
-        title="Recommended For You"
-        productSlug={product.slug}
-        initialItems={recommendedItems}
-        limit={4}
-      />
+      <Suspense
+        fallback={
+          <div className="space-y-4">
+            <div className="h-7 w-48 animate-pulse bg-white" />
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="aspect-[4/5] animate-pulse border border-border bg-white"
+                />
+              ))}
+            </div>
+          </div>
+        }
+      >
+        <ProductRecommendationsSection
+          productId={product.id}
+          productSlug={product.slug}
+          categorySlug={product.category?.slug}
+        />
+      </Suspense>
     </div>
   );
 }

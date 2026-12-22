@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { CheckoutClient } from "@/components/shop/checkout-client";
 import { fetchPublicSettings } from "@/lib/api";
+import { ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME } from "@/lib/auth-cookies";
 
 export const metadata: Metadata = {
   title: "Checkout",
@@ -8,6 +11,13 @@ export const metadata: Metadata = {
 };
 
 export default async function CheckoutPage() {
+  const cookieStore = await cookies();
+  const hasAuthCookie =
+    cookieStore.has(ACCESS_COOKIE_NAME) || cookieStore.has(REFRESH_COOKIE_NAME);
+  if (!hasAuthCookie) {
+    redirect("/login?next=/checkout");
+  }
+
   const publicSettings = await fetchPublicSettings();
 
   return (

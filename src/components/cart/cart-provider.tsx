@@ -633,9 +633,9 @@ export function CartProvider({
                 </Button>
                 <Button
                   onClick={() => setIsCartOpen(false)}
-                  render={<Link href="/checkout" />}
+                  render={<Link href={user ? "/checkout" : "/login?next=/checkout"} />}
                 >
-                  Checkout
+                  {user ? "Checkout" : "Sign In & Checkout"}
                 </Button>
               </div>
             </SheetFooter>

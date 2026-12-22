@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ProductCard } from "@/components/shop/product-card";
+import { Pagination } from "@/components/ui/pagination";
+import { InlineRetryBanner } from "@/components/ui/retry-banner";
 import {
   ShopSidebar,
   ShopToolbar,
@@ -61,17 +62,13 @@ export default async function ShopPage({
 
   const { items, meta } = productsData;
 
-  const pageHref = (targetPage: number) => {
-    const q = new URLSearchParams();
-    if (state.q) q.set("q", state.q);
-    if (state.category) q.set("category", state.category);
-    if (state.size) q.set("size", state.size);
-    if (state.colour) q.set("colour", state.colour);
-    if (state.inStock) q.set("inStock", "true");
-    if (state.sort !== "newest") q.set("sort", state.sort);
-    if (targetPage > 1) q.set("page", String(targetPage));
-    const qs = q.toString();
-    return qs ? `/shop?${qs}` : "/shop";
+  const paginationQuery: Record<string, string | undefined> = {
+    q: state.q || undefined,
+    category: state.category || undefined,
+    size: state.size || undefined,
+    colour: state.colour || undefined,
+    inStock: state.inStock ? "true" : undefined,
+    sort: state.sort !== "newest" ? state.sort : undefined,
   };
 
   return (
@@ -95,7 +92,9 @@ export default async function ShopPage({
             categories={categories}
           />
 
-          {items.length > 0 ? (
+          {productsData.error ? (
+            <InlineRetryBanner message="Could not load products right now. Please retry." />
+          ) : items.length > 0 ? (
             <>
               <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
                 {items.map((product, idx) => (
@@ -107,42 +106,14 @@ export default async function ShopPage({
                 ))}
               </div>
 
-              {meta.totalPages > 1 && (
-                <nav
-                  aria-label="Pagination"
-                  className="flex items-center justify-between border border-border bg-white p-3"
-                >
-                  <Link
-                    href={pageHref(Math.max(1, meta.page - 1))}
-                    aria-disabled={meta.page <= 1}
-                    className={`inline-flex min-h-11 items-center gap-1.5 border border-border px-4 text-xs font-bold uppercase ${
-                      meta.page <= 1
-                        ? "pointer-events-none opacity-40"
-                        : "hover:bg-muted"
-                    }`}
-                  >
-                    <ChevronLeft className="size-4" strokeWidth={1.9} />
-                    <span>Previous</span>
-                  </Link>
-
-                  <span className="text-xs font-bold uppercase tracking-wider tabular-nums">
-                    Page {meta.page} of {meta.totalPages}
-                  </span>
-
-                  <Link
-                    href={pageHref(Math.min(meta.totalPages, meta.page + 1))}
-                    aria-disabled={meta.page >= meta.totalPages}
-                    className={`inline-flex min-h-11 items-center gap-1.5 border border-border px-4 text-xs font-bold uppercase ${
-                      meta.page >= meta.totalPages
-                        ? "pointer-events-none opacity-40"
-                        : "hover:bg-muted"
-                    }`}
-                  >
-                    <span>Next</span>
-                    <ChevronRight className="size-4" strokeWidth={1.9} />
-                  </Link>
-                </nav>
-              )}
+              <Pagination
+                page={meta.page}
+                limit={meta.limit}
+                total={meta.total}
+                totalPages={meta.totalPages}
+                basePath="/shop"
+                query={paginationQuery}
+              />
             </>
           ) : (
             <div className="border border-border bg-white px-6 py-16 text-center">

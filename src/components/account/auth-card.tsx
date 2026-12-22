@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
@@ -17,9 +18,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authProxyFetch, ShopApiError, shopProxyFetch } from "@/lib/api";
+import { sanitizeNextPath } from "@/lib/safe-next";
 import { cn } from "@/lib/utils";
 
-export function AuthCard() {
+export function AuthCard({ nextPath }: { nextPath?: string }) {
+  const router = useRouter();
   const { refreshUser } = useAuth();
   const [tab, setTab] = React.useState<"login" | "register">("login");
 
@@ -89,6 +92,9 @@ export function AuthCard() {
       });
       await refreshUser();
       toast.success("Welcome back!");
+      if (nextPath) {
+        router.replace(sanitizeNextPath(nextPath, "/account"));
+      }
     } catch (err) {
       const apiErr = err instanceof ShopApiError ? err : null;
       const msg = apiErr?.message || "Invalid email or password.";

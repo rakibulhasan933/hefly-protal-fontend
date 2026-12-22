@@ -31,14 +31,27 @@ import {
 } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
 
+function createIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function CheckoutClient({
   publicSettings,
 }: {
   publicSettings: PublicSettingsDto;
 }) {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { items, subtotalPaisa, clearCart } = useCart();
+
+  React.useEffect(() => {
+    if (!authLoading && !user) {
+      router.replace("/login?next=/checkout");
+    }
+  }, [authLoading, user, router]);
 
   const [formToken, setFormToken] = React.useState<string>("");
   const [honeypot, setHoneypot] = React.useState<string>("");
@@ -240,7 +253,18 @@ export function CheckoutClient({
     e.preventDefault();
     setFormError(null);
 
-    if (items.length === 0) {
+    if (authLoading || !user) {
+    return (
+      <div className="mx-auto flex max-w-md items-center justify-center border border-border bg-white px-6 py-16 text-sm font-semibold text-muted-foreground gap-2">
+        <Loader2 className="size-4 animate-spin" strokeWidth={2} />
+        <span>
+          {authLoading ? "Checking your session..." : "Redirecting to sign in..."}
+        </span>
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
       setFormError("Your cart is empty.");
       return;
     }
@@ -270,10 +294,7 @@ export function CheckoutClient({
 
     setSubmitting(true);
     try {
-      const idempotencyKey =
-        typeof crypto !== "undefined" && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const idempotencyKey = createIdempotencyKey();
 
       const order = await shopProxyFetch<OrderConfirmationDto>("/orders", {
         method: "POST",
@@ -329,6 +350,17 @@ export function CheckoutClient({
       setSubmitting(false);
     }
   };
+
+  if (authLoading || !user) {
+    return (
+      <div className="mx-auto flex max-w-md items-center justify-center border border-border bg-white px-6 py-16 text-sm font-semibold text-muted-foreground gap-2">
+        <Loader2 className="size-4 animate-spin" strokeWidth={2} />
+        <span>
+          {authLoading ? "Checking your session..." : "Redirecting to sign in..."}
+        </span>
+      </div>
+    );
+  }
 
   if (items.length === 0) {
     return (

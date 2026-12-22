@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Heart } from "lucide-react";
 import { useCart } from "@/components/cart/cart-provider";
+import { ShopImage } from "@/components/shop/shop-image";
 import { formatBdtPaisa, type ProductCardDto } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +16,11 @@ export function ProductCard({
 }) {
   const { isWishlisted, toggleWishlist } = useCart();
   const wished = isWishlisted(product.id);
+  const secondaryUrl =
+    product.secondaryImageUrl &&
+    product.secondaryImageUrl !== product.primaryImageUrl
+      ? product.secondaryImageUrl
+      : null;
 
   return (
     <article
@@ -24,26 +29,37 @@ export function ProductCard({
         !product.inStock && "opacity-90",
       )}
     >
-      <div className="hefly-card-media relative aspect-[4/5] w-full bg-background">
+      <div className="hefly-card-media relative aspect-[4/5] w-full overflow-hidden bg-background">
         <Link
           href={`/product/${product.slug}`}
-          className="block h-full w-full"
+          prefetch={true}
+          className="relative block h-full w-full touch-manipulation"
           aria-label={product.name}
         >
-          {product.primaryImageUrl ? (
-            <Image
-              src={product.primaryImageUrl}
-              alt={product.primaryImageAlt || product.name}
+          <ShopImage
+            src={product.primaryImageUrl}
+            alt={product.primaryImageAlt || product.name}
+            fill
+            priority={priority}
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className={cn(
+              "object-cover object-top transition-transform duration-500 ease-out",
+              secondaryUrl
+                ? "[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
+                : "[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.045]",
+            )}
+          />
+
+          {secondaryUrl && (
+            <ShopImage
+              src={secondaryUrl}
+              alt={`${product.name} alternate view`}
               fill
-              priority={priority}
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className="object-cover"
+              className="pointer-events-none object-cover object-top opacity-0 transition-all duration-500 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
             />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-background text-xs font-bold uppercase tracking-widest text-muted-foreground">
-              Hefly
-            </div>
           )}
+
           <span className="hefly-card-shine" aria-hidden="true" />
         </Link>
 
@@ -71,7 +87,7 @@ export function ProductCard({
               : `Save ${product.name} to wishlist`
           }
           aria-pressed={wished}
-          className="absolute top-2.5 right-2.5 z-10 inline-flex size-10 items-center justify-center border border-border bg-white text-foreground transition-colors hover:bg-muted"
+          className="absolute top-2.5 right-2.5 z-10 inline-flex size-10 items-center justify-center border border-border bg-white text-foreground transition-colors hover:bg-muted touch-manipulation"
         >
           <Heart
             className={cn("size-4", wished && "fill-foreground")}
@@ -80,12 +96,13 @@ export function ProductCard({
         </button>
       </div>
 
-      {/* Minimal card body: name, price, Buy Now only (design-system.md §7.2 & §11) */}
+      {/* Minimal card body: name, price, Buy Now only */}
       <div className="flex flex-1 flex-col justify-between p-3 sm:p-4 bg-background">
         <div>
           <Link
             href={`/product/${product.slug}`}
-            className="line-clamp-2 text-sm font-semibold leading-snug hover:underline"
+            prefetch={true}
+            className="line-clamp-2 text-sm font-semibold leading-snug hover:underline touch-manipulation"
           >
             {product.name}
           </Link>
@@ -105,7 +122,8 @@ export function ProductCard({
 
         <Link
           href={`/product/${product.slug}`}
-          className="mt-3 inline-flex min-h-11 w-full items-center justify-center bg-primary px-4 text-xs font-bold uppercase tracking-wider text-primary-foreground transition-colors hover:bg-primary/90"
+          prefetch={true}
+          className="mt-3 inline-flex min-h-11 w-full items-center justify-center bg-primary px-4 text-xs font-bold uppercase tracking-wider text-primary-foreground transition-colors hover:bg-primary/90 touch-manipulation"
         >
           {product.inStock ? "Buy Now" : "View Item"}
         </Link>

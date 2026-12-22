@@ -1,9 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-provider";
 import { useCart } from "@/components/cart/cart-provider";
+import { ShopImage } from "@/components/shop/shop-image";
 import { Button } from "@/components/ui/button";
 import { formatBdtPaisa, type PublicSettingsDto } from "@/lib/contracts";
 
@@ -12,6 +13,7 @@ export function CartClient({
 }: {
   publicSettings: PublicSettingsDto;
 }) {
+  const { user } = useAuth();
   const { items, subtotalPaisa, updateQty, removeItem } = useCart();
 
   if (items.length === 0) {
@@ -50,19 +52,13 @@ export function CartClient({
               href={`/product/${item.productSlug}`}
               className="relative h-24 w-20 shrink-0 border border-border bg-background overflow-hidden"
             >
-              {item.imageUrl ? (
-                <Image
-                  src={item.imageUrl}
-                  alt={item.productName}
-                  fill
-                  sizes="80px"
-                  className="object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-[10px]">
-                  Hefly
-                </div>
-              )}
+              <ShopImage
+                src={item.imageUrl}
+                alt={item.productName}
+                fill
+                sizes="80px"
+                className="object-cover object-top"
+              />
             </Link>
 
             <div className="flex-1 min-w-0">
@@ -160,8 +156,12 @@ export function CartClient({
           )}
         </div>
 
-        <Button size="lg" className="w-full" render={<Link href="/checkout" />}>
-          <span>Proceed to Checkout</span>
+        <Button
+          size="lg"
+          className="w-full"
+          render={<Link href={user ? "/checkout" : "/login?next=/checkout"} />}
+        >
+          <span>{user ? "Proceed to Checkout" : "Sign In to Checkout"}</span>
           <ArrowRight className="size-4" strokeWidth={1.9} />
         </Button>
       </aside>

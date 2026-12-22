@@ -151,7 +151,7 @@ export function sanitizeShopSort(input?: string): ShopSortOption {
 
 export async function fetchPublicProducts(
   query: ShopProductsQuery,
-): Promise<PaginatedProductsResponseDto> {
+): Promise<PaginatedProductsResponseDto & { error?: boolean }> {
   const sp = new URLSearchParams();
   if (query.category) sp.set("category", query.category);
   if (query.size) sp.set("size", query.size);
@@ -166,8 +166,8 @@ export async function fetchPublicProducts(
     `/products?${sp.toString()}`,
     { revalidate: false },
   );
-  return (
-    data ?? {
+  if (!data) {
+    return {
       items: [],
       meta: {
         page: query.page ?? 1,
@@ -175,8 +175,10 @@ export async function fetchPublicProducts(
         total: 0,
         totalPages: 0,
       },
-    }
-  );
+      error: true,
+    };
+  }
+  return data;
 }
 
 export async function fetchProductBySlug(

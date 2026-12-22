@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -14,6 +13,7 @@ import { GsapHomeEffects } from "@/components/home/gsap-home-effects";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { HotDealsCountdown } from "@/components/home/hot-deals-countdown";
 import { ProductCard } from "@/components/shop/product-card";
+import { ShopImage } from "@/components/shop/shop-image";
 import { fetchHomeContent, fetchPublicSettings } from "@/lib/api";
 import {
   formatBdtPaisa,
@@ -131,19 +131,14 @@ export default async function HomePage() {
                   className="group flex flex-col justify-between border border-border bg-white p-4 transition-colors hover:bg-primary hover:text-primary-foreground"
                 >
                   <div className="relative aspect-4/3 w-full bg-background overflow-hidden">
-                    {cat.imageUrl ? (
-                      <Image
-                        src={cat.imageUrl}
-                        alt={cat.name}
-                        fill
-                        sizes="(max-width: 640px) 50vw, 25vw"
-                        className="object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-xs font-extrabold uppercase tracking-widest text-foreground">
-                        {cat.name}
-                      </div>
-                    )}
+                    <ShopImage
+                      src={cat.imageUrl}
+                      alt={cat.name}
+                      fill
+                      sizes="(max-width: 640px) 50vw, 25vw"
+                      className="object-cover object-center"
+                      fallbackText={cat.name}
+                    />
                   </div>
                   <div className="mt-3 flex items-center justify-between">
                     <span className="text-sm font-bold uppercase tracking-wide">
@@ -284,12 +279,12 @@ export default async function HomePage() {
             className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
           >
             <div className="relative aspect-video sm:aspect-21/9 w-full border border-border bg-white overflow-hidden">
-              <Image
+              <ShopImage
                 src={bannerImg}
                 alt={headline}
                 fill
                 sizes="(max-width: 1320px) 100vw, 1320px"
-                className="object-cover"
+                className="object-cover object-center"
               />
               <div className="absolute inset-0 bg-linear-to-r from-white/90 via-white/50 to-transparent flex items-center p-6 sm:p-10">
                 <div className="max-w-md space-y-4">
@@ -331,12 +326,12 @@ export default async function HomePage() {
           >
             <div className="grid grid-cols-1 border border-border bg-white md:grid-cols-2">
               <div className="relative aspect-4/3 w-full bg-background md:aspect-auto md:min-h-75">
-                <Image
+                <ShopImage
                   src={storyImage}
                   alt={heading}
                   fill
                   sizes="(max-width: 768px) 100vw, 50vw"
-                  className="object-cover"
+                  className="object-cover object-center"
                 />
               </div>
               <div className="flex flex-col justify-center p-6 sm:p-10">
@@ -409,19 +404,13 @@ export default async function HomePage() {
                       className="flex items-center gap-3 border-b border-border pb-3 hover:bg-muted/40"
                     >
                       <div className="relative size-14 shrink-0 border border-border bg-background overflow-hidden">
-                        {voice.product.primaryImageUrl ? (
-                          <Image
-                            src={voice.product.primaryImageUrl}
-                            alt={voice.product.name}
-                            fill
-                            sizes="56px"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-[10px]">
-                            Hefly
-                          </div>
-                        )}
+                        <ShopImage
+                          src={voice.product.primaryImageUrl}
+                          alt={voice.product.name}
+                          fill
+                          sizes="56px"
+                          className="object-cover object-top"
+                        />
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold">
@@ -523,15 +512,13 @@ export default async function HomePage() {
                   }
                   className="hefly-card-media relative aspect-square border border-border bg-white overflow-hidden"
                 >
-                  {item.imageUrl && (
-                    <Image
-                      src={item.imageUrl}
-                      alt={item.alt || "Hefly lookbook"}
-                      fill
-                      sizes="(max-width: 640px) 50vw, 25vw"
-                      className="object-cover"
-                    />
-                  )}
+                  <ShopImage
+                    src={item.imageUrl || null}
+                    alt={item.alt || "Hefly lookbook"}
+                    fill
+                    sizes="(max-width: 640px) 50vw, 25vw"
+                    className="object-cover object-top"
+                  />
                 </Link>
               ))}
             </div>

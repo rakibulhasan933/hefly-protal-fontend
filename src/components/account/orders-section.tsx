@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { useCart } from "@/components/cart/cart-provider";
 import { Button } from "@/components/ui/button";
+import { Pagination } from "@/components/ui/pagination";
 import {
   Dialog,
   DialogContent,
@@ -54,12 +55,16 @@ type OrderFilter = "all" | "active" | "delivered" | "cancelled";
 
 export function OrdersSection({
   orders,
+  meta,
+  onPageChange,
   returns,
   onReturnCreated,
   compact = false,
   onViewAll,
 }: {
   orders: CustomerOrderSummaryDto[];
+  meta?: { page: number; limit: number; total: number; totalPages: number };
+  onPageChange?: (page: number) => void;
   returns: ReturnRequestDto[];
   onReturnCreated: (created: ReturnRequestDto) => void;
   compact?: boolean;
@@ -560,6 +565,16 @@ export function OrdersSection({
       )}
 
       {/* Submitted Return/Exchange Requests */}
+      {!compact && meta && onPageChange && (
+        <Pagination
+          page={meta.page}
+          limit={meta.limit}
+          total={meta.total}
+          totalPages={meta.totalPages}
+          onPageChange={onPageChange}
+        />
+      )}
+
       {!compact && returns.length > 0 && (
         <div className="border border-border bg-white p-4 sm:p-5 space-y-3">
           <h3 className="text-sm font-extrabold uppercase tracking-wider">

@@ -1,15 +1,16 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   CheckCircle2,
   Heart,
   Loader2,
   Minus,
   Plus,
+  RefreshCw,
   Ruler,
   ShoppingBag,
   Star,
@@ -17,6 +18,9 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useCart } from "@/components/cart/cart-provider";
+import { ProductImageMagnifier } from "@/components/shop/product-image-magnifier";
+import { ShopImage } from "@/components/shop/shop-image";
+import { Pagination } from "@/components/ui/pagination";
 import {
   Accordion,
   AccordionContent,
@@ -169,6 +173,22 @@ export function ProductDetailClient({
 
   const wished = isWishlisted(product.id);
 
+  const ctaContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const [showStickyBar, setShowStickyBar] = React.useState(false);
+
+  React.useEffect(() => {
+    const target = ctaContainerRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { threshold: 0 },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
+
   const handleAddToCart = (goCheckout: boolean) => {
     if (!selectedVariant || selectedVariant.stockQty <= 0) {
       toast.error("This variant is currently out of stock.");
@@ -210,17 +230,39 @@ export function ProductDetailClient({
     });
 
     if (goCheckout) {
-      router.push("/checkout");
+      router.push(user ? "/checkout" : "/login?next=/checkout");
     }
   };
 
-  // Reviews state
-  const [reviewsList] = React.useState<ProductReviewItemDto[]>(
+  // Reviews state (with client pagination)
+  const [reviewsList, setReviewsList] = React.useState<ProductReviewItemDto[]>(
     initialReviews.items,
   );
+  const [reviewsMeta, setReviewsMeta] = React.useState(initialReviews.meta);
+  const [reviewsLoading, setReviewsLoading] = React.useState(false);
+  const [reviewsError, setReviewsError] = React.useState<string | null>(null);
   const [reviewRating, setReviewRating] = React.useState(5);
   const [reviewText, setReviewText] = React.useState("");
   const [reviewSubmitting, setReviewSubmitting] = React.useState(false);
+
+  const loadReviewsPage = async (targetPage: number) => {
+    setReviewsLoading(true);
+    setReviewsError(null);
+    try {
+      const res = await shopProxyFetch<ProductReviewsResponseDto>(
+        `/products/${encodeURIComponent(product.slug)}/reviews?page=${targetPage}&limit=${reviewsMeta.limit || 6}`,
+      );
+      setReviewsList(res.items ?? []);
+      setReviewsMeta(res.meta);
+    } catch (err) {
+      const msg =
+        err instanceof ShopApiError ? err.message : "Could not load reviews.";
+      setReviewsError(msg);
+      toast.error(msg);
+    } finally {
+      setReviewsLoading(false);
+    }
+  };
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -258,62 +300,18 @@ export function ProductDetailClient({
     }
   };
 
-  const activeImg = images[activeImageIdx] ?? images[0];
-
   return (
     <div className="space-y-12">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
-        {/* Left gallery */}
-        <div className="lg:col-span-7 space-y-3">
-          <div className="relative aspect-[4/5] w-full border border-border bg-white overflow-hidden">
-            {activeImg ? (
-              <Image
-                src={activeImg.url}
-                alt={activeImg.alt || product.name}
-                fill
-                priority
-                sizes="(max-width: 1024px) 100vw, 58vw"
-                className="object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-background text-sm font-bold uppercase tracking-widest text-muted-foreground">
-                Hefly
-              </div>
-            )}
-
-            {product.discountPercent > 0 && (
-              <span className="absolute top-3 left-3 bg-primary px-2.5 py-1 text-xs font-extrabold text-primary-foreground tabular-nums">
-                -{product.discountPercent}%
-              </span>
-            )}
-          </div>
-
-          {images.length > 1 && (
-            <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
-              {images.map((img, idx) => (
-                <button
-                  key={img.id}
-                  type="button"
-                  onClick={() => setActiveImageIdx(idx)}
-                  aria-label={`View image ${idx + 1}`}
-                  className={cn(
-                    "relative aspect-square border bg-white overflow-hidden",
-                    idx === activeImageIdx
-                      ? "border-2 border-primary"
-                      : "border-border opacity-75 hover:opacity-100",
-                  )}
-                >
-                  <Image
-                    src={img.url}
-                    alt={img.alt || product.name}
-                    fill
-                    sizes="96px"
-                    className="object-cover"
-                  />
-                </button>
-              ))}
-            </div>
-          )}
+        {/* Left gallery: desktop fabric hover zoom + mobile fullscreen lightbox */}
+        <div className="lg:col-span-7">
+          <ProductImageMagnifier
+            images={images}
+            activeIdx={activeImageIdx}
+            onSelectIdx={setActiveImageIdx}
+            productName={product.name}
+            discountPercent={product.discountPercent}
+          />
         </div>
 
         {/* Right purchase panel */}
@@ -527,7 +525,7 @@ export function ProductDetailClient({
                 </Button>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div ref={ctaContainerRef} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -605,7 +603,30 @@ export function ProductDetailClient({
 
         <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
           <div className="lg:col-span-7 space-y-4">
-            {reviewsList.length === 0 ? (
+            {reviewsError && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border border-destructive/40 bg-destructive/5 p-3 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-destructive">
+                  <AlertCircle className="size-4" strokeWidth={1.9} />
+                  {reviewsError}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void loadReviewsPage(reviewsMeta.page)}
+                >
+                  <RefreshCw className="size-3.5" strokeWidth={1.9} />
+                  <span>Retry</span>
+                </Button>
+              </div>
+            )}
+
+            {reviewsLoading ? (
+              <div className="flex items-center justify-center border border-border bg-background/40 py-10 text-xs font-semibold text-muted-foreground gap-2">
+                <Loader2 className="size-4 animate-spin" strokeWidth={2} />
+                <span>Loading reviews...</span>
+              </div>
+            ) : reviewsList.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No published reviews yet for this product.
               </p>
@@ -645,6 +666,14 @@ export function ProductDetailClient({
                 </article>
               ))
             )}
+
+            <Pagination
+              page={reviewsMeta.page}
+              limit={reviewsMeta.limit}
+              total={reviewsMeta.total}
+              totalPages={reviewsMeta.totalPages}
+              onPageChange={(targetPage) => void loadReviewsPage(targetPage)}
+            />
           </div>
 
           <form
@@ -722,6 +751,54 @@ export function ProductDetailClient({
           </form>
         </div>
       </section>
+
+      {/* Sticky Add-to-Cart Bar */}
+      {showStickyBar && (
+        <div
+          role="region"
+          aria-label="Quick add bar"
+          className="fixed inset-x-0 bottom-16 lg:bottom-0 z-40 border-t border-border bg-white/95 backdrop-blur-md"
+        >
+          <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="relative size-11 shrink-0 border border-border bg-background overflow-hidden">
+                <ShopImage
+                  src={images[0]?.url ?? null}
+                  alt={product.name}
+                  fill
+                  sizes="44px"
+                  className="object-cover object-top"
+                />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-xs sm:text-sm font-bold uppercase">
+                  {product.name}
+                </p>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                  <strong className="text-foreground">
+                    {formatBdtPaisa(activePrice)}
+                  </strong>
+                  {selectedVariant && (
+                    <span>
+                      · Size {selectedVariant.size} ({selectedVariant.colour})
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              disabled={!inStock}
+              onClick={() => handleAddToCart(false)}
+              className="shrink-0"
+            >
+              <ShoppingBag className="size-4" strokeWidth={1.9} />
+              <span>{inStock ? "Add to Cart" : "Sold Out"}</span>
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

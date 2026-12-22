@@ -2,13 +2,16 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
+  AlertCircle,
   Heart,
   LayoutDashboard,
   Loader2,
   MapPin,
   Package,
   Phone,
+  RefreshCw,
   Truck,
   User,
 } from "lucide-react";
@@ -19,7 +22,7 @@ import { AuthCard } from "@/components/account/auth-card";
 import { OrdersSection } from "@/components/account/orders-section";
 import { ProfileSection } from "@/components/account/profile-section";
 import { ProductCard } from "@/components/shop/product-card";
-import { shopProxyFetch } from "@/lib/api";
+import { ShopApiError, shopProxyFetch } from "@/lib/api";
 import type {
   CustomerAddressDto,
   CustomerOrdersResponseDto,
@@ -38,50 +41,103 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export function AccountPageClient({
+function AccountDashboardInner({
   publicSettings,
+  initialTab = "overview",
+  ordersBasePath = "/account",
 }: {
   publicSettings: PublicSettingsDto;
+  initialTab?: DashboardTab;
+  ordersBasePath?: string;
 }) {
+  const router = useRouter();
+  const sp = useSearchParams();
+  const pageParam = Math.max(1, Number.parseInt(sp.get("page") || "1", 10) || 1);
+
   const { user, loading } = useAuth();
   const { wishlist } = useCart();
 
-  const [tab, setTab] = React.useState<DashboardTab>("overview");
+  const [tab, setTab] = React.useState<DashboardTab>(initialTab);
   const [orders, setOrders] = React.useState<CustomerOrderSummaryDto[]>([]);
+  const [ordersMeta, setOrdersMeta] = React.useState({
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 0,
+  });
   const [addresses, setAddresses] = React.useState<CustomerAddressDto[]>([]);
   const [returns, setReturns] = React.useState<ReturnRequestDto[]>([]);
   const [dataLoading, setDataLoading] = React.useState(false);
+  const [dataError, setDataError] = React.useState<string | null>(null);
 
   const userId = user?.id ?? null;
+
+  const fetchDashboard = React.useCallback(async () => {
+    return Promise.all([
+      shopProxyFetch<CustomerOrdersResponseDto>(
+        `/account/orders?page=${pageParam}&limit=10`,
+      ),
+      shopProxyFetch<CustomerAddressDto[]>("/account/addresses"),
+      shopProxyFetch<ReturnRequestDto[]>("/account/returns"),
+    ]);
+  }, [pageParam]);
+
+  const loadDashboard = React.useCallback(async () => {
+    if (!userId) return;
+    setDataLoading(true);
+    setDataError(null);
+    try {
+      const [ordersRes, addrRes, retRes] = await fetchDashboard();
+      setOrders(ordersRes.items ?? []);
+      if (ordersRes.meta) setOrdersMeta(ordersRes.meta);
+      setAddresses(Array.isArray(addrRes) ? addrRes : []);
+      setReturns(Array.isArray(retRes) ? retRes : []);
+    } catch (err) {
+      setDataError(
+        err instanceof ShopApiError
+          ? err.message
+          : "Could not load your account details right now.",
+      );
+    } finally {
+      setDataLoading(false);
+    }
+  }, [userId, fetchDashboard]);
 
   React.useEffect(() => {
     if (!userId) return;
     let active = true;
-
-    const loadDashboard = async () => {
-      setDataLoading(true);
-      try {
-        const [ordersRes, addrRes, retRes] = await Promise.all([
-          shopProxyFetch<CustomerOrdersResponseDto>("/account/orders?limit=25"),
-          shopProxyFetch<CustomerAddressDto[]>("/account/addresses"),
-          shopProxyFetch<ReturnRequestDto[]>("/account/returns"),
-        ]);
+    fetchDashboard()
+      .then(([ordersRes, addrRes, retRes]) => {
         if (!active) return;
         setOrders(ordersRes.items ?? []);
+        if (ordersRes.meta) setOrdersMeta(ordersRes.meta);
         setAddresses(Array.isArray(addrRes) ? addrRes : []);
         setReturns(Array.isArray(retRes) ? retRes : []);
-      } catch {
-        // Silent fallback to empty lists on transient error
-      } finally {
+        setDataError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setDataError(
+          err instanceof ShopApiError
+            ? err.message
+            : "Could not load your account details right now.",
+        );
+      })
+      .finally(() => {
         if (active) setDataLoading(false);
-      }
-    };
-
-    void loadDashboard();
+      });
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, fetchDashboard]);
+
+  const handleOrdersPageChange = (targetPage: number) => {
+    const qs = new URLSearchParams(sp.toString());
+    if (targetPage > 1) qs.set("page", String(targetPage));
+    else qs.delete("page");
+    const s = qs.toString();
+    router.push(s ? `${ordersBasePath}?${s}` : ordersBasePath);
+  };
 
   if (loading) {
     return (
@@ -243,6 +299,23 @@ export function AccountPageClient({
         </aside>
 
         <div className="flex-1 min-w-0">
+          {dataError && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border border-destructive/40 bg-white px-4 py-3 text-xs">
+              <span className="inline-flex items-center gap-2 font-semibold text-destructive">
+                <AlertCircle className="size-4 shrink-0" strokeWidth={1.9} />
+                {dataError}
+              </span>
+              <button
+                type="button"
+                onClick={() => void loadDashboard()}
+                className="inline-flex min-h-9 items-center gap-1.5 border border-border bg-white px-3 font-bold uppercase hover:bg-muted"
+              >
+                <RefreshCw className="size-3.5" strokeWidth={1.9} />
+                <span>Retry</span>
+              </button>
+            </div>
+          )}
+
           {dataLoading && tab !== "profile" && (
             <div className="mb-4 flex items-center gap-2 border border-border bg-white px-4 py-3 text-xs text-muted-foreground">
               <Loader2 className="size-4 animate-spin" strokeWidth={2} />
@@ -372,6 +445,8 @@ export function AccountPageClient({
           {tab === "orders" && (
             <OrdersSection
               orders={orders}
+              meta={ordersMeta}
+              onPageChange={handleOrdersPageChange}
               returns={returns}
               onReturnCreated={(ret) => setReturns((prev) => [ret, ...prev])}
             />
@@ -426,5 +501,32 @@ export function AccountPageClient({
         </div>
       </div>
     </div>
+  );
+}
+
+export function AccountPageClient({
+  publicSettings,
+  initialTab = "overview",
+  ordersBasePath = "/account",
+}: {
+  publicSettings: PublicSettingsDto;
+  initialTab?: DashboardTab;
+  ordersBasePath?: string;
+}) {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="mx-auto flex max-w-4xl items-center justify-center px-4 py-20 text-sm font-semibold text-muted-foreground gap-2">
+          <Loader2 className="size-4 animate-spin" strokeWidth={2} />
+          <span>Loading your account...</span>
+        </div>
+      }
+    >
+      <AccountDashboardInner
+        publicSettings={publicSettings}
+        initialTab={initialTab}
+        ordersBasePath={ordersBasePath}
+      />
+    </React.Suspense>
   );
 }

@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ShopImage } from "@/components/shop/shop-image";
 import { formatBdtPaisa, type HomeContentDto } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
 
@@ -103,22 +103,22 @@ export function HeroSlider({ banners }: { banners: BannerItem[] }) {
               )}
             >
               {/* Full product picture — desktop */}
-              <Image
+              <ShopImage
                 src={banner.desktopImageUrl}
                 alt={banner.title}
                 fill
                 priority={i === 0}
                 sizes="(max-width: 1320px) 100vw, 1320px"
-                className="hidden object-cover md:block"
+                className="hidden object-cover object-center md:block"
               />
               {/* Full product picture — mobile */}
-              <Image
+              <ShopImage
                 src={banner.mobileImageUrl || banner.desktopImageUrl}
                 alt={banner.title}
                 fill
                 priority={i === 0}
                 sizes="100vw"
-                className="block object-cover md:hidden"
+                className="block object-cover object-center md:hidden"
               />
 
               {/* Subtle bottom gradient for legible text without black side panel */}
