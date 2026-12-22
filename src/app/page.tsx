@@ -69,7 +69,10 @@ export default async function HomePage() {
 
   const renderSection = (key: HomepageSectionKey) => {
     const sectionMeta = sectionMap.get(key);
-    const sectionConfig = (sectionMeta?.config ?? {}) as Record<string, unknown>;
+    const sectionConfig = (sectionMeta?.config ?? {}) as Record<
+      string,
+      unknown
+    >;
     switch (key) {
       case "new_arrivals":
         if (home.newArrivals.length === 0) return null;
@@ -77,7 +80,7 @@ export default async function HomePage() {
           <section
             key="new_arrivals"
             data-gsap-reveal
-            className="mx-auto max-w-[1320px] px-3 pt-10 sm:px-5 sm:pt-12"
+            className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
           >
             <div className="flex items-end justify-between gap-4 border-b border-border pb-4">
               <div>
@@ -110,7 +113,7 @@ export default async function HomePage() {
           <section
             key="categories"
             data-gsap-reveal
-            className="mx-auto max-w-[1320px] px-3 pt-10 sm:px-5 sm:pt-12"
+            className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
           >
             <div className="border-b border-border pb-4">
               <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
@@ -127,7 +130,7 @@ export default async function HomePage() {
                   href={`/shop?category=${encodeURIComponent(cat.slug)}`}
                   className="group flex flex-col justify-between border border-border bg-white p-4 transition-colors hover:bg-primary hover:text-primary-foreground"
                 >
-                  <div className="relative aspect-[4/3] w-full bg-background overflow-hidden">
+                  <div className="relative aspect-4/3 w-full bg-background overflow-hidden">
                     {cat.imageUrl ? (
                       <Image
                         src={cat.imageUrl}
@@ -160,7 +163,7 @@ export default async function HomePage() {
           <section
             key="best_sellers"
             data-gsap-reveal
-            className="mx-auto max-w-[1320px] px-3 pt-10 sm:px-5 sm:pt-12"
+            className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
           >
             <div className="flex items-end justify-between gap-4 border-b border-border pb-4">
               <div>
@@ -195,7 +198,7 @@ export default async function HomePage() {
             data-gsap-reveal
             className="mt-12 border-y border-border bg-background py-10 sm:py-12"
           >
-            <div className="mx-auto grid max-w-[1320px] grid-cols-1 gap-8 px-3 sm:px-5 lg:grid-cols-12 lg:items-center">
+            <div className="mx-auto grid max-w-330 grid-cols-1 gap-8 px-3 sm:px-5 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-5">
                 <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
                   04 / Limited Time
@@ -240,13 +243,16 @@ export default async function HomePage() {
           <section
             key="trust"
             data-gsap-reveal
-            className="mx-auto max-w-[1320px] px-3 pt-10 sm:px-5"
+            className="mx-auto max-w-330 px-3 pt-10 sm:px-5"
           >
             <div className="grid grid-cols-2 gap-3 border border-border bg-white sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-border">
               {trustItems.slice(0, 4).map((item, idx) => {
                 const Icon = TRUST_ICONS[item.icon] ?? Banknote;
                 return (
-                  <div key={`${item.icon}-${idx}`} className="flex items-center gap-3 p-4">
+                  <div
+                    key={`${item.icon}-${idx}`}
+                    className="flex items-center gap-3 p-4"
+                  >
                     <Icon className="size-5 shrink-0" strokeWidth={1.9} />
                     <span className="text-xs font-bold uppercase tracking-wide">
                       {item.label}
@@ -275,9 +281,9 @@ export default async function HomePage() {
           <section
             key="collection_banner"
             data-gsap-reveal
-            className="mx-auto max-w-[1320px] px-3 pt-10 sm:px-5 sm:pt-12"
+            className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
           >
-            <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full border border-border bg-white overflow-hidden">
+            <div className="relative aspect-video sm:aspect-21/9 w-full border border-border bg-white overflow-hidden">
               <Image
                 src={bannerImg}
                 alt={headline}
@@ -285,7 +291,7 @@ export default async function HomePage() {
                 sizes="(max-width: 1320px) 100vw, 1320px"
                 className="object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/50 to-transparent flex items-center p-6 sm:p-10">
+              <div className="absolute inset-0 bg-linear-to-r from-white/90 via-white/50 to-transparent flex items-center p-6 sm:p-10">
                 <div className="max-w-md space-y-4">
                   <h2 className="text-2xl font-black tracking-tight uppercase sm:text-4xl text-foreground">
                     {headline}
@@ -311,8 +317,7 @@ export default async function HomePage() {
           home.banners[0]?.desktopImageUrl ||
           home.newArrivals[0]?.primaryImageUrl ||
           "/demo/jacket-placeholder.webp";
-        const heading =
-          cfg.heading || "Built in Dhaka. Tested for Daily Wear.";
+        const heading = cfg.heading || "Built in Dhaka. Tested for Daily Wear.";
         const caption = cfg.caption || "";
         const ctaLabel = cfg.ctaLabel || "Read Our Story";
         const ctaLink = cfg.ctaLink || "/about";
@@ -322,10 +327,10 @@ export default async function HomePage() {
           <section
             key="story"
             data-gsap-reveal
-            className="mx-auto max-w-[1320px] px-3 pt-10 sm:px-5 sm:pt-12"
+            className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
           >
             <div className="grid grid-cols-1 border border-border bg-white md:grid-cols-2">
-              <div className="relative aspect-[4/3] w-full bg-background md:aspect-auto md:min-h-[300px]">
+              <div className="relative aspect-4/3 w-full bg-background md:aspect-auto md:min-h-75">
                 <Image
                   src={storyImage}
                   alt={heading}
@@ -381,7 +386,7 @@ export default async function HomePage() {
           <section
             key="voices"
             data-gsap-reveal
-            className="mx-auto max-w-[1320px] px-3 pt-10 sm:px-5 sm:pt-12"
+            className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
           >
             <div className="border-b border-border pb-4">
               <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
@@ -469,9 +474,7 @@ export default async function HomePage() {
       case "gallery": {
         const cfg = sectionConfig as GalleryConfig;
         const customItems =
-          Array.isArray(cfg.items) && cfg.items.length > 0
-            ? cfg.items
-            : null;
+          Array.isArray(cfg.items) && cfg.items.length > 0 ? cfg.items : null;
         const fallbackItems = [
           ...home.newArrivals,
           ...home.bestSellers,
@@ -496,7 +499,7 @@ export default async function HomePage() {
           <section
             key="gallery"
             data-gsap-reveal
-            className="mx-auto max-w-[1320px] px-3 pt-10 pb-8 sm:px-5 sm:pt-12"
+            className="mx-auto max-w-330 px-3 pt-10 pb-8 sm:px-5 sm:pt-12"
           >
             <div className="flex items-end justify-between gap-4 border-b border-border pb-4">
               <h2 className="text-xl font-black tracking-tight uppercase sm:text-2xl">
