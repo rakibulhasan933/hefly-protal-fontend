@@ -112,6 +112,7 @@ async function serverFetchJson<T>(
 export async function fetchPublicSettings(): Promise<PublicSettingsDto> {
   const data = await serverFetchJson<PublicSettingsDto>("/settings/public", {
     revalidate: 60,
+    // This is a public settings endpoint, so we can cache it for 60 seconds.
   });
   return data ?? DEFAULT_PUBLIC_SETTINGS;
 }
@@ -233,7 +234,9 @@ export async function shopProxyFetch<T>(
   });
 
   const retryHeader = res.headers.get("retry-after");
-  const retryAfterSeconds = retryHeader ? Number.parseInt(retryHeader, 10) : undefined;
+  const retryAfterSeconds = retryHeader
+    ? Number.parseInt(retryHeader, 10)
+    : undefined;
 
   let payload: unknown = null;
   const text = await res.text();
