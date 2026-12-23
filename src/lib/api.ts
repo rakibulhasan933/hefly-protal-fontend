@@ -30,6 +30,14 @@ export class ShopApiError extends Error {
   }
 }
 
+export function formatBrandWordmark(rawName?: string | null): string {
+  const trimmed = rawName?.trim();
+  if (!trimmed || trimmed.toLowerCase() === "hefly") {
+    return "HeFly";
+  }
+  return trimmed;
+}
+
 export function getServerApiBaseUrl(): string {
   const raw =
     process.env.API_URL ||
@@ -52,11 +60,22 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettingsDto = {
     bkashInstructions: "Send Money via bKash and enter the Transaction ID.",
   },
   shopContact: {
-    brandName: "Hefly",
-    hotline: "09612-345678",
-    whatsappNumber: "",
-    email: "hello@hefly.com.bd",
-    address: "Dhaka, Bangladesh",
+    brandName: "HeFly",
+    hotline: "+8809612-345678",
+    whatsappNumber: "+8801700000000",
+    email: "support@hefly.shop",
+    address: "House 12, Road 11, Banani, Dhaka 1213, Bangladesh",
+    businessHours: "Daily, 10:00 AM – 10:00 PM",
+    facebookUrl: "https://facebook.com/heflybd",
+    instagramUrl: "https://instagram.com/heflybd",
+    tiktokUrl: "https://tiktok.com/@heflybd",
+    youtubeUrl: "https://youtube.com/@heflybd",
+    whatsappUrl: "https://wa.me/8801700000000",
+    mapEnabled: false,
+    mapTitle: "Visit HeFly",
+    mapAddressLabel: "",
+    mapEmbedUrl: null,
+    mapDirectionsUrl: null,
   },
   turnstileEnabled: false,
   aiAssistantEnabled: true,

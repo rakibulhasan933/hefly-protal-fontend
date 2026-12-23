@@ -73,6 +73,7 @@ export type HomepageSectionKey = (typeof HOMEPAGE_SECTION_KEYS)[number];
 
 export const TRUST_ICON_KEYS = [
   "banknote",
+  "globe",
   "refresh_cw",
   "truck",
   "phone",
@@ -168,6 +169,17 @@ export const publicSettingsSchema = z.object({
     whatsappNumber: z.string(),
     email: z.string(),
     address: z.string(),
+    businessHours: z.string().default("Daily, 10:00 AM – 10:00 PM"),
+    facebookUrl: z.string().default(""),
+    instagramUrl: z.string().default(""),
+    tiktokUrl: z.string().default(""),
+    youtubeUrl: z.string().default(""),
+    whatsappUrl: z.string().default(""),
+    mapEnabled: z.boolean().default(false),
+    mapTitle: z.string().default("Visit HeFly"),
+    mapAddressLabel: z.string().default(""),
+    mapEmbedUrl: z.string().nullable().default(null),
+    mapDirectionsUrl: z.string().nullable().default(null),
   }),
   turnstileEnabled: z.boolean(),
   aiAssistantEnabled: z.boolean().default(true),
@@ -187,6 +199,15 @@ export const publicSettingsSchema = z.object({
 });
 export type PublicSettingsDto = z.infer<typeof publicSettingsSchema>;
 
+export const productCardVariantSchema = z.object({
+  id: z.string().uuid(),
+  size: z.string(),
+  colour: z.string(),
+  priceOverride: z.number().int().nonnegative().nullable(),
+  stockQty: z.number().int().nonnegative(),
+});
+export type ProductCardVariantDto = z.infer<typeof productCardVariantSchema>;
+
 export const productCardSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
@@ -202,6 +223,7 @@ export const productCardSchema = z.object({
   isHotDeal: z.boolean(),
   hotDealEndsAt: z.string().nullable(),
   inStock: z.boolean(),
+  variants: z.array(productCardVariantSchema).optional(),
 });
 export type ProductCardDto = z.infer<typeof productCardSchema>;
 
@@ -341,6 +363,11 @@ export const orderReceiptSchema = z.object({
   shippingName: z.string(),
   maskedPhone: z.string(),
   shippingAddress: z.string(),
+  courierProvider: z.string().nullable().optional(),
+  courierName: z.string().nullable().optional(),
+  courierMode: z.string().nullable().optional(),
+  courierTrackingCode: z.string().nullable().optional(),
+  trackingCode: z.string().nullable().optional(),
   createdAt: z.string(),
   items: z.array(orderItemSnapshotSchema),
 });
@@ -356,6 +383,9 @@ export const trackOrderResponseSchema = z.object({
   discountTotal: z.number().int().nonnegative(),
   grandTotal: z.number().int().nonnegative(),
   courierProvider: z.string().nullable(),
+  courierName: z.string().nullable().optional(),
+  courierMode: z.string().nullable().optional(),
+  courierTrackingCode: z.string().nullable().optional(),
   trackingCode: z.string().nullable(),
   createdAt: z.string(),
   items: z.array(

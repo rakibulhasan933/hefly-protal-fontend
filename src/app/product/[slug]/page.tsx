@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -113,7 +113,8 @@ export default async function ProductPage({
   };
 
   return (
-    <div className="mx-auto max-w-[1320px] px-3 py-6 sm:px-5 sm:py-8 space-y-12">
+    <ViewTransition enter="vt-fade-in" default="none">
+      <div className="mx-auto max-w-[1320px] px-3 py-6 sm:px-5 sm:py-8 space-y-12">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
@@ -179,5 +180,6 @@ export default async function ProductPage({
         />
       </Suspense>
     </div>
+    </ViewTransition>
   );
 }

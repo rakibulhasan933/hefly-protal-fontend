@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
-  Heart,
   Loader2,
   Minus,
   Plus,
@@ -38,7 +37,6 @@ import {
 import { generateTrackingEventId, trackShopFunnelEvent } from "@/lib/tracking";
 import {
   formatBdtPaisa,
-  type ProductCardDto,
   type ProductDetailDto,
   type ProductReviewItemDto,
   type ProductReviewsResponseDto,
@@ -56,7 +54,7 @@ export function ProductDetailClient({
   publicSettings: PublicSettingsDto;
 }) {
   const router = useRouter();
-  const { addItem, isWishlisted, toggleWishlist } = useCart();
+  const { addItem } = useCart();
 
   const images = product.images;
   const [activeImageIdx, setActiveImageIdx] = React.useState(0);
@@ -130,24 +128,6 @@ export function ProductDetailClient({
       setQty(1);
     }
   };
-
-  const productCardPayload: ProductCardDto = {
-    id: product.id,
-    name: product.name,
-    slug: product.slug,
-    basePrice: product.basePrice,
-    compareAtPrice: product.compareAtPrice,
-    discountPercent: product.discountPercent,
-    primaryImageUrl: images[0]?.url ?? null,
-    primaryImageAlt: images[0]?.alt ?? product.name,
-    isNewArrival: product.isNewArrival,
-    isBestSeller: product.isBestSeller,
-    isHotDeal: product.isHotDeal,
-    hotDealEndsAt: product.hotDealEndsAt,
-    inStock: product.variants.some((v) => v.stockQty > 0),
-  };
-
-  const wished = isWishlisted(product.id);
 
   const ctaContainerRef = React.useRef<HTMLDivElement | null>(null);
   const [showStickyBar, setShowStickyBar] = React.useState(false);
@@ -424,7 +404,7 @@ export function ProductDetailClient({
             {/* Quantity + Actions */}
             <div className="space-y-3 pt-1">
               <div className="flex items-center gap-3">
-                <div className="inline-flex items-center border border-border">
+                <div className="inline-flex items-center border border-neutral-300">
                   <button
                     type="button"
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -446,41 +426,30 @@ export function ProductDetailClient({
                     <Plus className="size-4" strokeWidth={1.9} />
                   </button>
                 </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => toggleWishlist(productCardPayload)}
-                  aria-label="Save to wishlist"
-                  className="px-4"
-                >
-                  <Heart
-                    className={cn("size-4", wished && "fill-foreground")}
-                    strokeWidth={1.9}
-                  />
-                  <span>{wished ? "Saved" : "Save"}</span>
-                </Button>
               </div>
 
-              <div ref={ctaContainerRef} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!inStock}
-                  onClick={() => handleAddToCart(false)}
-                  size="lg"
-                >
-                  <ShoppingBag className="size-4" strokeWidth={1.9} />
-                  <span>Add to Cart</span>
-                </Button>
-                <Button
-                  type="button"
-                  disabled={!inStock}
-                  onClick={() => handleAddToCart(true)}
-                  size="lg"
-                >
-                  <span>{inStock ? "Buy Now" : "Sold Out"}</span>
-                </Button>
+              <div ref={ctaContainerRef} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="p-[2px] border border-neutral-300">
+                  <button
+                    type="button"
+                    disabled={!inStock}
+                    onClick={() => handleAddToCart(false)}
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-none border-[1.5px] border-black bg-white px-4 text-xs font-extrabold uppercase tracking-[0.14em] text-black transition-colors duration-200 hover:bg-black hover:text-white active:scale-[0.99] disabled:opacity-50"
+                  >
+                    <ShoppingBag className="size-4" strokeWidth={1.9} />
+                    <span>Add to Cart</span>
+                  </button>
+                </div>
+                <div className="p-[2px] border border-neutral-300 hover:border-black transition-colors">
+                  <button
+                    type="button"
+                    disabled={!inStock}
+                    onClick={() => handleAddToCart(true)}
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-none border-[1.5px] border-black bg-black px-4 text-xs font-extrabold uppercase tracking-[0.16em] text-white transition-colors duration-200 hover:bg-white hover:text-black active:scale-[0.99] disabled:opacity-50"
+                  >
+                    <span>{inStock ? "ORDER NOW" : "Sold Out"}</span>
+                  </button>
+                </div>
               </div>
             </div>
 

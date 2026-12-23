@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo } from "next/font/google";
+import { Archivo, Bodoni_Moda, Cormorant_Garamond } from "next/font/google";
 import { Footer } from "@/components/layout/footer";
 import { AiAssistantLoader } from "@/components/layout/ai-assistant-loader";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
@@ -10,10 +10,23 @@ import { TrackingScripts } from "@/components/providers/tracking-scripts";
 import { fetchPublicCategories, fetchPublicSettings } from "@/lib/api";
 import "./globals.css";
 
+const brandFont = Bodoni_Moda({
+  variable: "--font-brand",
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  display: "swap",
+});
 const archivo = Archivo({
   variable: "--font-sans",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
+
+const cormorantGaramond = Cormorant_Garamond({
+  variable: "--font-brand",
+  subsets: ["latin"],
+  weight: ["600", "700"],
   display: "swap",
 });
 
@@ -47,7 +60,10 @@ export default async function RootLayout({
   ]);
 
   return (
-    <html lang="en" className={`${archivo.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${archivo.variable} ${brandFont.variable} h-full antialiased`}
+    >
       <body className="min-h-full flex flex-col bg-background text-foreground font-sans">
         <AppProviders publicSettings={publicSettings}>
           <Navbar
@@ -60,6 +76,7 @@ export default async function RootLayout({
           <AiAssistantLoader enabled={publicSettings.aiAssistantEnabled} />
           <WhatsappFab
             whatsappNumber={publicSettings.shopContact.whatsappNumber}
+            whatsappUrl={publicSettings.shopContact.whatsappUrl}
           />
           <TrackingScripts tracking={publicSettings.tracking} />
         </AppProviders>

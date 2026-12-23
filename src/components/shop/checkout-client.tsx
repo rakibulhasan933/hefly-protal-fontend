@@ -9,10 +9,12 @@ import {
   Loader2,
   ShieldCheck,
   Tag,
+  Truck,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useCart } from "@/components/cart/cart-provider";
+import { CityCombobox } from "@/components/shop/city-combobox";
 import { ShopImage } from "@/components/shop/shop-image";
 import {
   TurnstileWidget,
@@ -22,7 +24,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Textarea } from "@/components/ui/textarea";
 import { ShopApiError, shopProxyFetch } from "@/lib/api";
+import { resolveZoneForCity } from "@/lib/bd-cities";
 import { readCampaignSource } from "@/lib/campaign";
 import {
   generateTrackingEventId,
@@ -34,7 +38,6 @@ import {
   formatBdtPaisa,
   isValidBdPhone,
   type CouponEvaluationDto,
-  type DeliveryZone,
   type OrderConfirmationDto,
   type PublicSettingsDto,
 } from "@/lib/contracts";
@@ -49,14 +52,7 @@ function createIdempotencyKey(): string {
 
 type FieldErrors = Partial<
   Record<
-    | "recipientName"
-    | "phone"
-    | "email"
-    | "addressLine"
-    | "area"
-    | "district"
-    | "bkashTxnId"
-    | "turnstile",
+    "recipientName" | "phone" | "addressLine" | "city" | "bkashTxnId" | "turnstile",
     string
   >
 >;
@@ -79,14 +75,13 @@ export function CheckoutClient({
     publicSettings.turnstileEnabled && turnstileSiteKey,
   );
 
+  // Strictly 4 clean customer fields
   const [recipientName, setRecipientName] = React.useState("");
   const [phone, setPhone] = React.useState("");
-  const [email, setEmail] = React.useState("");
   const [addressLine, setAddressLine] = React.useState("");
-  const [area, setArea] = React.useState("");
-  const [district, setDistrict] = React.useState("Dhaka");
-  const [deliveryZone, setDeliveryZone] =
-    React.useState<DeliveryZone>("inside_dhaka");
+  const [city, setCity] = React.useState("Dhaka");
+
+  const deliveryZone = React.useMemo(() => resolveZoneForCity(city), [city]);
 
   const defaultMethod = publicSettings.paymentMethods.codEnabled
     ? "cod"
@@ -167,9 +162,7 @@ export function CheckoutClient({
   React.useEffect(() => {
     if (items.length === 0) return;
     const cleanPhone = phone.replace(/[^\d+]/g, "");
-    const hasPhone = isValidBdPhone(cleanPhone);
-    const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-    if (!hasPhone && !hasEmail) return;
+    if (!isValidBdPhone(cleanPhone)) return;
 
     const timer = globalThis.setTimeout(() => {
       const guestToken = getOrCreateGuestCartId();
@@ -178,8 +171,7 @@ export function CheckoutClient({
         body: JSON.stringify({
           guestToken: guestToken || undefined,
           name: recipientName.trim() || undefined,
-          email: hasEmail ? email.trim().toLowerCase() : undefined,
-          phone: hasPhone ? cleanPhone : undefined,
+          phone: cleanPhone,
           marketingConsent: true,
           campaignSource: readCampaignSource(),
           items: items.map((i) => ({
@@ -191,7 +183,7 @@ export function CheckoutClient({
     }, 700);
 
     return () => globalThis.clearTimeout(timer);
-  }, [items, phone, email, recipientName]);
+  }, [items, phone, recipientName]);
 
   const baseDeliveryCharge =
     deliveryZone === "inside_dhaka"
@@ -271,26 +263,16 @@ export function CheckoutClient({
     const cleanPhone = phone.replace(/[^\d+]/g, "");
     if (!isValidBdPhone(cleanPhone)) {
       errors.phone =
-        "Enter a valid 11-digit Bangladesh mobile number (e.g. 01712345678).";
+        "Enter a valid Bangladesh mobile number (013–019, 11 digits e.g. 01712345678).";
     }
 
-    if (
-      email.trim().length > 0 &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-    ) {
-      errors.email = "Enter a valid email address or leave this blank.";
+    if (addressLine.trim().length < 8) {
+      errors.addressLine =
+        "Enter your full street, house, road, and area details.";
     }
 
-    if (addressLine.trim().length < 5) {
-      errors.addressLine = "Enter your house, road, and full street address.";
-    }
-
-    if (area.trim().length < 2) {
-      errors.area = "Enter your area or thana.";
-    }
-
-    if (district.trim().length < 2) {
-      errors.district = "Enter your district.";
+    if (city.trim().length < 2) {
+      errors.city = "Select your city / district.";
     }
 
     if (paymentMethod === "bkash_manual" && bkashTxnId.trim().length < 4) {
@@ -335,10 +317,8 @@ export function CheckoutClient({
         body: JSON.stringify({
           recipientName: recipientName.trim(),
           phone: cleanPhone,
-          email: email.trim() || undefined,
           addressLine: addressLine.trim(),
-          area: area.trim(),
-          district: district.trim() || "Dhaka",
+          city: city.trim(),
           deliveryZone,
           paymentMethod,
           bkashTxnId:
@@ -381,7 +361,6 @@ export function CheckoutClient({
       setFormError(msg);
       toast.error(msg);
 
-      // Reset single-use Turnstile & checkout token on failed attempts
       turnstileRef.current?.reset();
       void refreshCheckoutToken();
       if (err instanceof ShopApiError && err.statusCode === 409) {
@@ -429,7 +408,7 @@ export function CheckoutClient({
         />
       </div>
 
-      {/* Left form fields */}
+      {/* Left form fields — strictly 4 customer fields */}
       <div className="lg:col-span-7 space-y-6">
         {formError && (
           <div
@@ -447,7 +426,7 @@ export function CheckoutClient({
               1. Delivery Details
             </h2>
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              No Account Required
+              Guest COD Checkout
             </span>
           </div>
 
@@ -477,7 +456,7 @@ export function CheckoutClient({
             </div>
 
             <div>
-              <Label htmlFor="co-phone">Mobile Number *</Label>
+              <Label htmlFor="co-phone">Phone Number *</Label>
               <Input
                 id="co-phone"
                 type="tel"
@@ -487,6 +466,14 @@ export function CheckoutClient({
                 onChange={(e) => {
                   setPhone(e.target.value);
                   clearFieldError("phone");
+                }}
+                onBlur={() => {
+                  const clean = phone.replace(/[^\d+]/g, "");
+                  if (clean.length > 0 && !isValidBdPhone(clean)) {
+                    const msg =
+                      "Enter a valid Bangladesh mobile number (01[3-9]XXXXXXXX).";
+                    setFieldErrors((prev) => ({ ...prev, phone: msg }));
+                  }
                 }}
                 placeholder="01XXXXXXXXX"
                 className={cn(
@@ -503,41 +490,18 @@ export function CheckoutClient({
           </div>
 
           <div>
-            <Label htmlFor="co-email">Email (Optional, for updates)</Label>
-            <Input
-              id="co-email"
-              type="email"
-              aria-invalid={Boolean(fieldErrors.email)}
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                clearFieldError("email");
-              }}
-              placeholder="name@example.com"
-              className={cn(
-                "mt-1.5",
-                fieldErrors.email && "border-destructive",
-              )}
-            />
-            {fieldErrors.email && (
-              <p className="mt-1 text-xs font-medium text-destructive">
-                {fieldErrors.email}
-              </p>
-            )}
-          </div>
-
-          <div>
             <Label htmlFor="co-address">Full Address *</Label>
-            <Input
+            <Textarea
               id="co-address"
               required
+              rows={2}
               aria-invalid={Boolean(fieldErrors.addressLine)}
               value={addressLine}
               onChange={(e) => {
                 setAddressLine(e.target.value);
                 clearFieldError("addressLine");
               }}
-              placeholder="House, Road, Block / Holding No."
+              placeholder="House / Holding No., Road, Block, Area / Thana"
               className={cn(
                 "mt-1.5",
                 fieldErrors.addressLine && "border-destructive",
@@ -550,132 +514,49 @@ export function CheckoutClient({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="co-area">Area / Thana *</Label>
-              <Input
-                id="co-area"
-                required
-                aria-invalid={Boolean(fieldErrors.area)}
-                value={area}
-                onChange={(e) => {
-                  setArea(e.target.value);
-                  clearFieldError("area");
+          <div>
+            <Label htmlFor="co-city">City / District *</Label>
+            <div className="mt-1.5">
+              <CityCombobox
+                id="co-city"
+                value={city}
+                onChange={(selected) => {
+                  setCity(selected.name);
+                  clearFieldError("city");
                 }}
-                placeholder="e.g. Dhanmondi"
-                className={cn(
-                  "mt-1.5",
-                  fieldErrors.area && "border-destructive",
-                )}
+                insideDhakaPaisa={publicSettings.deliveryCharges.insideDhakaPaisa}
+                outsideDhakaPaisa={
+                  publicSettings.deliveryCharges.outsideDhakaPaisa
+                }
+                invalid={Boolean(fieldErrors.city)}
               />
-              {fieldErrors.area && (
-                <p className="mt-1 text-xs font-medium text-destructive">
-                  {fieldErrors.area}
-                </p>
-              )}
             </div>
+            {fieldErrors.city && (
+              <p className="mt-1 text-xs font-medium text-destructive">
+                {fieldErrors.city}
+              </p>
+            )}
 
-            <div>
-              <Label htmlFor="co-district">District *</Label>
-              <Input
-                id="co-district"
-                required
-                aria-invalid={Boolean(fieldErrors.district)}
-                value={district}
-                onChange={(e) => {
-                  setDistrict(e.target.value);
-                  clearFieldError("district");
-                }}
-                placeholder="Dhaka"
-                className={cn(
-                  "mt-1.5",
-                  fieldErrors.district && "border-destructive",
-                )}
-              />
-              {fieldErrors.district && (
-                <p className="mt-1 text-xs font-medium text-destructive">
-                  {fieldErrors.district}
-                </p>
-              )}
+            <div className="mt-2 flex items-center justify-between border border-border bg-background/50 px-3 py-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Truck className="size-3.5" strokeWidth={1.9} />
+                <span>
+                  {deliveryZone === "inside_dhaka"
+                    ? "Inside Dhaka Delivery (24–48h)"
+                    : "Outside Dhaka Delivery (3–5 days)"}
+                </span>
+              </span>
+              <strong className="tabular-nums">
+                {deliveryCharge === 0 ? "Free" : formatBdtPaisa(deliveryCharge)}
+              </strong>
             </div>
           </div>
-        </section>
-
-        {/* Delivery Zone */}
-        <section className="border border-border bg-white p-5 sm:p-6 space-y-4">
-          <h2 className="text-sm font-extrabold uppercase tracking-wider border-b border-border pb-3">
-            2. Delivery Zone
-          </h2>
-
-          <RadioGroup
-            value={deliveryZone}
-            onValueChange={(val) =>
-              setDeliveryZone(
-                val === "outside_dhaka" ? "outside_dhaka" : "inside_dhaka",
-              )
-            }
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-          >
-            <label
-              htmlFor="zone-inside"
-              className={cn(
-                "flex min-h-14 cursor-pointer items-center justify-between border p-3.5 transition-colors",
-                deliveryZone === "inside_dhaka"
-                  ? "border-primary bg-background/60"
-                  : "border-border bg-white",
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <RadioGroupItem id="zone-inside" value="inside_dhaka" />
-                <div>
-                  <p className="text-xs font-extrabold uppercase">
-                    Inside Dhaka
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    24–48 hours
-                  </p>
-                </div>
-              </div>
-              <span className="text-sm font-bold tabular-nums">
-                {formatBdtPaisa(
-                  publicSettings.deliveryCharges.insideDhakaPaisa,
-                )}
-              </span>
-            </label>
-
-            <label
-              htmlFor="zone-outside"
-              className={cn(
-                "flex min-h-14 cursor-pointer items-center justify-between border p-3.5 transition-colors",
-                deliveryZone === "outside_dhaka"
-                  ? "border-primary bg-background/60"
-                  : "border-border bg-white",
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <RadioGroupItem id="zone-outside" value="outside_dhaka" />
-                <div>
-                  <p className="text-xs font-extrabold uppercase">
-                    Outside Dhaka
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    3–5 days nationwide
-                  </p>
-                </div>
-              </div>
-              <span className="text-sm font-bold tabular-nums">
-                {formatBdtPaisa(
-                  publicSettings.deliveryCharges.outsideDhakaPaisa,
-                )}
-              </span>
-            </label>
-          </RadioGroup>
         </section>
 
         {/* Payment Method */}
         <section className="border border-border bg-white p-5 sm:p-6 space-y-4">
           <h2 className="text-sm font-extrabold uppercase tracking-wider border-b border-border pb-3">
-            3. Payment Method
+            2. Payment Method
           </h2>
 
           <RadioGroup
@@ -859,7 +740,9 @@ export function CheckoutClient({
             </span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Delivery</span>
+            <span className="text-muted-foreground">
+              Delivery ({deliveryZone === "inside_dhaka" ? "Inside Dhaka" : "Outside Dhaka"})
+            </span>
             <span className="font-semibold">
               {deliveryCharge === 0 ? "Free" : formatBdtPaisa(deliveryCharge)}
             </span>
@@ -888,7 +771,9 @@ export function CheckoutClient({
                 clearFieldError("turnstile");
               }}
               onError={() => {
-                toast.error("Security check failed to load. Please refresh or retry.");
+                toast.error(
+                  "Security check failed to load. Please refresh or retry.",
+                );
               }}
             />
             {fieldErrors.turnstile && (

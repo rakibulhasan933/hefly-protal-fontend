@@ -7,6 +7,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
+  --font-brand: var(--font-brand);
   --font-heading: var(--font-sans);
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -149,4 +150,38 @@
     transition: none !important;
     transform: none !important;
   }
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+/* React View Transitions (vercel-react-view-transitions) */
+:root {
+  --vt-exit: 140ms;
+  --vt-enter: 200ms;
+  --vt-move: 320ms;
+}
+
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+::view-transition-old(.vt-fade-out) {
+  animation: var(--vt-exit) ease-in vt-fade reverse;
+}
+
+::view-transition-new(.vt-fade-in) {
+  animation: var(--vt-enter) ease-out var(--vt-exit) both vt-fade;
+}
+
+::view-transition-group(.vt-morph) {
+  animation-duration: var(--vt-move);
 }

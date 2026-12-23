@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/sheet";
 import {
   formatBdtPaisa,
-  type ProductCardDto,
   type PublicSettingsDto,
 } from "@/lib/contracts";
 
@@ -33,11 +32,8 @@ export interface LocalCartItem {
   imageUrl: string | null;
 }
 
-export type WishlistItem = ProductCardDto;
-
 interface CartContextValue {
   items: LocalCartItem[];
-  wishlist: WishlistItem[];
   totalItems: number;
   subtotalPaisa: number;
   isCartOpen: boolean;
@@ -50,12 +46,9 @@ interface CartContextValue {
   updateQty: (variantId: string, qty: number) => void;
   removeItem: (variantId: string) => void;
   clearCart: () => void;
-  toggleWishlist: (product: WishlistItem) => void;
-  isWishlisted: (productId: string) => boolean;
 }
 
 const CART_KEY = "hefly_cart_v1";
-const WISHLIST_KEY = "hefly_wishlist_v1";
 const STORE_EVENT = "hefly:storage-sync";
 
 function subscribeStorage(callback: () => void) {
@@ -106,45 +99,6 @@ function writeCartStorage(next: LocalCartItem[]) {
   window.dispatchEvent(new Event(STORE_EVENT));
 }
 
-let cachedWishRaw: string | null = null;
-let cachedWishParsed: WishlistItem[] = [];
-const EMPTY_WISH: WishlistItem[] = [];
-
-function getWishSnapshot(): WishlistItem[] {
-  try {
-    const raw = window.localStorage.getItem(WISHLIST_KEY);
-    if (raw === cachedWishRaw) return cachedWishParsed;
-    cachedWishRaw = raw;
-    if (!raw) {
-      cachedWishParsed = EMPTY_WISH;
-      return cachedWishParsed;
-    }
-    const parsed = JSON.parse(raw) as unknown;
-    cachedWishParsed = Array.isArray(parsed)
-      ? (parsed as WishlistItem[])
-      : EMPTY_WISH;
-    return cachedWishParsed;
-  } catch {
-    return EMPTY_WISH;
-  }
-}
-
-function getWishServerSnapshot(): WishlistItem[] {
-  return EMPTY_WISH;
-}
-
-function writeWishStorage(next: WishlistItem[]) {
-  const raw = JSON.stringify(next);
-  cachedWishRaw = raw;
-  cachedWishParsed = next;
-  try {
-    window.localStorage.setItem(WISHLIST_KEY, raw);
-  } catch {
-    // Ignore storage quota errors
-  }
-  window.dispatchEvent(new Event(STORE_EVENT));
-}
-
 const CartContext = React.createContext<CartContextValue | null>(null);
 
 export function CartProvider({
@@ -158,11 +112,6 @@ export function CartProvider({
     subscribeStorage,
     getCartSnapshot,
     getCartServerSnapshot,
-  );
-  const wishlist = React.useSyncExternalStore(
-    subscribeStorage,
-    getWishSnapshot,
-    getWishServerSnapshot,
   );
 
   const [isCartOpen, setIsCartOpen] = React.useState(false);
@@ -228,23 +177,6 @@ export function CartProvider({
     writeCartStorage([]);
   }, []);
 
-  const toggleWishlist = React.useCallback((product: WishlistItem) => {
-    const prev = getWishSnapshot();
-    const exists = prev.some((p) => p.id === product.id);
-    if (exists) {
-      writeWishStorage(prev.filter((p) => p.id !== product.id));
-      toast.success("Removed from wishlist");
-    } else {
-      writeWishStorage([product, ...prev]);
-      toast.success("Saved to wishlist");
-    }
-  }, []);
-
-  const isWishlisted = React.useCallback(
-    (productId: string) => wishlist.some((p) => p.id === productId),
-    [wishlist],
-  );
-
   const totalItems = React.useMemo(
     () => items.reduce((acc, i) => acc + i.qty, 0),
     [items],
@@ -258,7 +190,6 @@ export function CartProvider({
   const value = React.useMemo<CartContextValue>(
     () => ({
       items,
-      wishlist,
       totalItems,
       subtotalPaisa,
       isCartOpen,
@@ -271,12 +202,9 @@ export function CartProvider({
       updateQty,
       removeItem,
       clearCart,
-      toggleWishlist,
-      isWishlisted,
     }),
     [
       items,
-      wishlist,
       totalItems,
       subtotalPaisa,
       isCartOpen,
@@ -285,8 +213,6 @@ export function CartProvider({
       updateQty,
       removeItem,
       clearCart,
-      toggleWishlist,
-      isWishlisted,
     ],
   );
 

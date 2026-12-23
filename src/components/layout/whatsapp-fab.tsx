@@ -1,20 +1,21 @@
 import { MessageCircle } from "lucide-react";
+import { buildWhatsappHref } from "@/components/layout/social-links";
 
-function toWhatsappDigits(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.startsWith("01") && digits.length === 11) {
-    return `88${digits}`;
-  }
-  return digits;
-}
+export function WhatsappFab({
+  whatsappNumber,
+  whatsappUrl,
+}: {
+  whatsappNumber: string;
+  whatsappUrl?: string;
+}) {
+  const baseHref = buildWhatsappHref(whatsappUrl, whatsappNumber);
+  if (!baseHref) return null;
 
-export function WhatsappFab({ whatsappNumber }: { whatsappNumber: string }) {
-  const clean = toWhatsappDigits(whatsappNumber);
-  if (!clean) return null;
-
-  const href = `https://wa.me/${clean}?text=${encodeURIComponent(
-    "Hello Hefly, I would like to ask about a product.",
-  )}`;
+  const href = baseHref.includes("?")
+    ? baseHref
+    : `${baseHref}?text=${encodeURIComponent(
+        "Hello HeFly, I would like to ask about a product.",
+      )}`;
 
   return (
     <a

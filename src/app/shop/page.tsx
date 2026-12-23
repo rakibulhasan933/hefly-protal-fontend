@@ -1,3 +1,4 @@
+import { ViewTransition } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductCard } from "@/components/shop/product-card";
@@ -72,7 +73,8 @@ export default async function ShopPage({
   };
 
   return (
-    <div className="mx-auto max-w-[1320px] px-3 py-6 sm:px-5 sm:py-8">
+    <ViewTransition enter="vt-fade-in" default="none">
+      <div className="mx-auto max-w-[1320px] px-3 py-6 sm:px-5 sm:py-8">
       <div className="border-b border-border pb-4">
         <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
           Collection
@@ -134,5 +136,6 @@ export default async function ShopPage({
         </div>
       </div>
     </div>
+    </ViewTransition>
   );
 }

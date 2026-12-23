@@ -1,7 +1,10 @@
+import { ViewTransition } from "react";
+
 export default function ShopLoading() {
   return (
-    <div
-      className="mx-auto max-w-[1320px] px-3 py-6 sm:px-5 sm:py-8 space-y-6"
+    <ViewTransition exit="vt-fade-out" default="none">
+      <div
+        className="mx-auto max-w-[1320px] px-3 py-6 sm:px-5 sm:py-8 space-y-6"
       aria-busy="true"
       aria-label="Loading shop collection"
     >
@@ -35,5 +38,6 @@ export default function ShopLoading() {
         </div>
       </div>
     </div>
+    </ViewTransition>
   );
 }

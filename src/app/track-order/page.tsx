@@ -223,13 +223,25 @@ function TrackOrderBody() {
             </div>
           </div>
 
-          {result.trackingCode && (
-            <div className="border border-border bg-background/60 p-3.5 text-xs">
-              <span className="font-bold uppercase">Courier: </span>
-              <span>
-                {result.courierProvider || "Steadfast"} · Tracking Code:{" "}
-              </span>
-              <strong className="tabular-nums">{result.trackingCode}</strong>
+          {(result.courierName ||
+            result.courierProvider ||
+            result.courierTrackingCode ||
+            result.trackingCode) && (
+            <div className="border border-border bg-background/60 p-3.5 text-xs space-y-1">
+              <div>
+                <span className="font-bold uppercase">Courier: </span>
+                <strong>
+                  {result.courierName || result.courierProvider || "Assigned"}
+                </strong>
+              </div>
+              {(result.courierTrackingCode || result.trackingCode) && (
+                <div>
+                  <span className="font-bold uppercase">Tracking Code: </span>
+                  <strong className="tabular-nums">
+                    {result.courierTrackingCode || result.trackingCode}
+                  </strong>
+                </div>
+              )}
             </div>
           )}
 

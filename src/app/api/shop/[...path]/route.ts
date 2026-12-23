@@ -11,6 +11,7 @@ const ALLOWED_GET_PATTERNS = [
   /^orders\/receipt$/,
   /^abuse\/checkout-token$/,
   /^auth\/form-token$/,
+  /^products\/[^/]+$/,
   /^products\/[^/]+\/reviews$/,
   /^ai\/recommendations$/,
 ];

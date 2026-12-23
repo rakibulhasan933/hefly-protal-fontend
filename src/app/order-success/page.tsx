@@ -248,6 +248,21 @@ function OrderSuccessBody() {
               Estimated Delivery
             </p>
             <p className="mt-1 font-bold text-sm">{expectedEta}</p>
+            {(receipt.courierName || receipt.courierProvider) && (
+              <p className="mt-1.5 text-xs">
+                <span className="font-bold uppercase">Courier:</span>{" "}
+                {receipt.courierName || receipt.courierProvider}
+                {(receipt.courierTrackingCode || receipt.trackingCode) && (
+                  <>
+                    {" "}
+                    · Tracking:{" "}
+                    <strong className="tabular-nums">
+                      {receipt.courierTrackingCode || receipt.trackingCode}
+                    </strong>
+                  </>
+                )}
+              </p>
+            )}
             <p className="mt-1 text-muted-foreground">
               Keep your order number handy to track courier progress.
             </p>

@@ -1,14 +1,5 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  Banknote,
-  Phone,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  Truck,
-} from "lucide-react";
+import { ArrowRight, Star } from "lucide-react";
 import { GsapHomeEffects } from "@/components/home/gsap-home-effects";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { HotDealsCountdown } from "@/components/home/hot-deals-countdown";
@@ -22,495 +13,331 @@ import {
   type GalleryConfig,
   type HomepageSectionKey,
   type StoryConfig,
-  type TrustIconKey,
   type TrustSectionConfig,
 } from "@/lib/contracts";
+import { TrustStrip } from "@/components/home/trust-strip";
 
 export const revalidate = 60;
+
+const WRAP = "mx-auto w-full max-w-[1320px] px-3 sm:px-5";
+const BUTTON =
+  "inline-flex min-h-11 w-fit items-center gap-2 bg-black px-6 text-sm font-bold text-white hover:bg-black/85";
+
+function Heading({ title, href }: { title: string; href?: string }) {
+  return (
+    <div className="mb-4 flex items-end justify-between gap-4 border-b-2 border-black pb-2">
+      <h2 className="text-2xl font-black tracking-tight sm:text-3xl">
+        {title}
+      </h2>
+      {href && (
+        <Link
+          href={href}
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-bold hover:underline"
+        >
+          View all <ArrowRight className="size-4" />
+        </Link>
+      )}
+    </div>
+  );
+}
 
 export default async function HomePage() {
   const [home, settings] = await Promise.all([
     fetchHomeContent(),
     fetchPublicSettings(),
   ]);
-
-  const orderedActiveKeys: HomepageSectionKey[] =
-    home.sections.length > 0
-      ? [...home.sections]
-          .filter((s) => s.isActive)
-          .sort((a, b) => a.sortOrder - b.sortOrder)
-          .map((s) => s.key)
-      : [...HOMEPAGE_SECTION_KEYS];
-
-  const nearestDealEnd =
-    home.hotDeals.find((p) => p.hotDealEndsAt)?.hotDealEndsAt ?? null;
-
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-  const orgJsonLd = {
+  const keys: HomepageSectionKey[] = Array.from(
+    new Set(
+      home.sections.length > 0
+        ? [...home.sections]
+            .filter((s) => s.isActive)
+            .sort((a, b) => a.sortOrder - b.sortOrder)
+            .map((s) => s.key)
+        : [...HOMEPAGE_SECTION_KEYS],
+    ),
+  );
+  const { brandName, hotline, email, address } = settings.shopContact;
+  const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ClothingStore",
-    name: settings.shopContact.brandName,
-    url: siteUrl,
-    telephone: settings.shopContact.hotline,
-    email: settings.shopContact.email,
-    address: settings.shopContact.address,
+    name: brandName,
+    url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+    telephone: hotline,
+    email,
+    address,
   };
+  const fallbackImage =
+    home.banners[0]?.desktopImageUrl ||
+    home.newArrivals[0]?.primaryImageUrl ||
+    "";
 
-  const sectionMap = new Map(home.sections.map((s) => [s.key, s]));
+  const products = (
+    key: string,
+    title: string,
+    href: string,
+    list: typeof home.newArrivals,
+  ) =>
+    list.length === 0 ? null : (
+      <section key={key} data-gsap-reveal className={WRAP}>
+        <Heading title={title} href={href} />
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {list.slice(0, 8).map((p) => (
+            <ProductCard key={p.id} product={p} />
+          ))}
+        </div>
+      </section>
+    );
 
-  const TRUST_ICONS: Record<TrustIconKey, typeof Banknote> = {
-    banknote: Banknote,
-    refresh_cw: RefreshCw,
-    truck: Truck,
-    phone: Phone,
-    shield_check: ShieldCheck,
-    sparkles: Sparkles,
-  };
-
-  const renderSection = (key: HomepageSectionKey) => {
-    const sectionMeta = sectionMap.get(key);
-    const sectionConfig = (sectionMeta?.config ?? {}) as Record<
-      string,
-      unknown
-    >;
+  const render = (key: HomepageSectionKey) => {
+    const config = (home.sections.find((s) => s.key === key)?.config ??
+      {}) as Record<string, unknown>;
     switch (key) {
       case "new_arrivals":
-        if (home.newArrivals.length === 0) return null;
-        return (
-          <section
-            key="new_arrivals"
-            data-gsap-reveal
-            className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
-          >
-            <div className="flex items-end justify-between gap-4 border-b border-border pb-4">
-              <div>
-                <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-                  01 / Just Landed
-                </p>
-                <h2 className="mt-1 text-2xl font-black tracking-tight uppercase sm:text-3xl">
-                  New Arrivals
-                </h2>
-              </div>
-              <Link
-                href="/shop?sort=newest"
-                className="inline-flex min-h-11 items-center gap-2 border border-primary bg-white px-4 text-xs font-bold uppercase tracking-wider hover:bg-primary hover:text-primary-foreground transition-colors"
-              >
-                <span>View All</span>
-                <ArrowRight className="size-4" strokeWidth={1.9} />
-              </Link>
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              {home.newArrivals.slice(0, 8).map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          </section>
+        return products(
+          key,
+          "New Arrivals",
+          "/shop?sort=newest",
+          home.newArrivals,
         );
-
-      case "categories":
-        if (home.categories.length === 0) return null;
-        return (
-          <section
-            key="categories"
-            data-gsap-reveal
-            className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
-          >
-            <div className="border-b border-border pb-4">
-              <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-                02 / Categories
-              </p>
-              <h2 className="mt-1 text-2xl font-black tracking-tight uppercase sm:text-3xl">
-                Shop by Category
-              </h2>
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-              {home.categories.map((cat) => (
-                <Link
-                  key={cat.id}
-                  href={`/shop?category=${encodeURIComponent(cat.slug)}`}
-                  className="group flex flex-col justify-between border border-border bg-white p-4 transition-colors hover:bg-primary hover:text-primary-foreground"
-                >
-                  <div className="relative aspect-4/3 w-full bg-background overflow-hidden">
-                    <ShopImage
-                      src={cat.imageUrl}
-                      alt={cat.name}
-                      fill
-                      sizes="(max-width: 640px) 50vw, 25vw"
-                      className="object-cover object-center"
-                      fallbackText={cat.name}
-                    />
-                  </div>
-                  <div className="mt-3 flex items-center justify-between">
-                    <span className="text-sm font-bold uppercase tracking-wide">
-                      {cat.name}
-                    </span>
-                    <ArrowRight className="size-4" strokeWidth={1.9} />
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        );
-
       case "best_sellers":
-        if (home.bestSellers.length === 0) return null;
-        return (
-          <section
-            key="best_sellers"
-            data-gsap-reveal
-            className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
-          >
-            <div className="flex items-end justify-between gap-4 border-b border-border pb-4">
-              <div>
-                <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-                  03 / Most Loved
-                </p>
-                <h2 className="mt-1 text-2xl font-black tracking-tight uppercase sm:text-3xl">
-                  Best Sellers
-                </h2>
-              </div>
-              <Link
-                href="/shop?sort=best_selling"
-                className="inline-flex min-h-11 items-center gap-2 border border-primary bg-white px-4 text-xs font-bold uppercase tracking-wider hover:bg-primary hover:text-primary-foreground transition-colors"
-              >
-                <span>View All</span>
-                <ArrowRight className="size-4" strokeWidth={1.9} />
-              </Link>
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              {home.bestSellers.slice(0, 8).map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          </section>
+        return products(
+          key,
+          "Best Sellers",
+          "/shop?sort=best_selling",
+          home.bestSellers,
         );
-
       case "hot_deals":
-        if (home.hotDeals.length === 0) return null;
+        if (!home.hotDeals.length) return null;
         return (
-          <section
-            key="hot_deals"
-            data-gsap-reveal
-            className="mt-12 border-y border-border bg-background py-10 sm:py-12"
-          >
-            <div className="mx-auto grid max-w-330 grid-cols-1 gap-8 px-3 sm:px-5 lg:grid-cols-12 lg:items-center">
-              <div className="lg:col-span-5">
-                <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-                  04 / Limited Time
-                </p>
-                <h2 className="mt-1 text-4xl font-black tracking-tight uppercase sm:text-5xl">
-                  Hot Deals
-                </h2>
-                <HotDealsCountdown targetIso={nearestDealEnd} />
-                <Link
-                  href="/shop?sort=biggest_discount"
-                  className="mt-6 inline-flex min-h-11 items-center gap-2 bg-primary px-6 text-xs font-bold uppercase tracking-wider text-primary-foreground hover:bg-primary/90"
-                >
-                  <span>Shop The Sale</span>
-                  <ArrowRight className="size-4" strokeWidth={1.9} />
-                </Link>
+          <section key={key} data-gsap-reveal className="bg-white py-8">
+            <div className={WRAP}>
+              <Heading title="Hot Deals" href="/shop?sort=biggest_discount" />
+              <div className="mb-5">
+                <HotDealsCountdown
+                  targetIso={
+                    home.hotDeals.find((p) => p.hotDealEndsAt)?.hotDealEndsAt ??
+                    null
+                  }
+                />
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-7">
-                {home.hotDeals.slice(0, 4).map((product) => (
-                  <ProductCard key={product.id} product={product} />
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                {home.hotDeals.slice(0, 4).map((p) => (
+                  <ProductCard key={p.id} product={p} />
                 ))}
               </div>
             </div>
           </section>
         );
-
-      case "trust": {
-        const cfg = sectionConfig as TrustSectionConfig;
-        const trustItems =
-          Array.isArray(cfg.items) && cfg.items.length > 0
-            ? cfg.items
-            : [
-                { icon: "banknote" as const, label: "Cash on Delivery" },
-                { icon: "refresh_cw" as const, label: "7-Day Size Exchange" },
-                { icon: "truck" as const, label: "Fast Nationwide Delivery" },
-                {
-                  icon: "phone" as const,
-                  label: `Hotline ${settings.shopContact.hotline}`,
-                },
-              ];
-
+      case "categories":
+        if (!home.categories.length) return null;
         return (
-          <section
-            key="trust"
-            data-gsap-reveal
-            className="mx-auto max-w-330 px-3 pt-10 sm:px-5"
-          >
-            <div className="grid grid-cols-2 gap-3 border border-border bg-white sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-border">
-              {trustItems.slice(0, 4).map((item, idx) => {
-                const Icon = TRUST_ICONS[item.icon] ?? Banknote;
-                return (
-                  <div
-                    key={`${item.icon}-${idx}`}
-                    className="flex items-center gap-3 p-4"
-                  >
-                    <Icon className="size-5 shrink-0" strokeWidth={1.9} />
-                    <span className="text-xs font-bold uppercase tracking-wide">
-                      {item.label}
-                    </span>
-                  </div>
-                );
-              })}
+          <section key={key} data-gsap-reveal className={WRAP}>
+            <Heading title="Shop by Category" />
+            <div className="flex flex-wrap gap-3">
+              {home.categories.map((c) => (
+                <Link
+                  key={c.id}
+                  href={`/shop?category=${encodeURIComponent(c.slug)}`}
+                  className="group relative h-52 flex-1 basis-[40%] overflow-hidden bg-white sm:h-72 lg:basis-[22%]"
+                >
+                  <ShopImage
+                    src={c.imageUrl}
+                    alt={c.name}
+                    fill
+                    sizes="(max-width: 640px) 50vw, 25vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
+                    fallbackText={c.name}
+                  />
+                  <span className="absolute inset-x-0 bottom-0 flex items-center justify-between border-t border-neutral-300 bg-white/95 px-3 py-3 text-sm font-bold text-black">
+                    {c.name} <ArrowRight className="size-4" />
+                  </span>
+                </Link>
+              ))}
             </div>
           </section>
         );
-      }
-
+      case "trust":
+        return (
+          <section key={key} data-gsap-reveal className={WRAP}>
+            <TrustStrip
+              items={(config as TrustSectionConfig).items}
+              hotline={hotline}
+            />
+          </section>
+        );
       case "collection_banner": {
-        const cfg = sectionConfig as CollectionBannerConfig;
-        const bannerImg =
-          cfg.imageUrl ||
-          home.banners[0]?.desktopImageUrl ||
-          home.newArrivals[0]?.primaryImageUrl ||
-          "";
-        if (!bannerImg) return null;
-        const headline = cfg.headline || "Seasonal Collection";
-        const ctaLabel = cfg.ctaLabel || "Explore Collection";
-        const ctaLink = cfg.ctaLink || "/shop";
-
+        const cfg = config as CollectionBannerConfig;
+        const src = cfg.imageUrl || fallbackImage;
+        if (!src) return null;
+        const title = cfg.headline || "Seasonal Collection";
         return (
           <section
-            key="collection_banner"
+            key={key}
             data-gsap-reveal
-            className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
+            className="relative h-80 w-full sm:h-[420px]"
           >
-            <div className="relative aspect-video sm:aspect-21/9 w-full border border-border bg-white overflow-hidden">
-              <ShopImage
-                src={bannerImg}
-                alt={headline}
-                fill
-                sizes="(max-width: 1320px) 100vw, 1320px"
-                className="object-cover object-center"
-              />
-              <div className="absolute inset-0 bg-linear-to-r from-white/90 via-white/50 to-transparent flex items-center p-6 sm:p-10">
-                <div className="max-w-md space-y-4">
-                  <h2 className="text-2xl font-black tracking-tight uppercase sm:text-4xl text-foreground">
-                    {headline}
-                  </h2>
-                  <Link
-                    href={ctaLink}
-                    className="inline-flex min-h-11 items-center gap-2 bg-primary px-5 text-xs font-bold uppercase tracking-wider text-primary-foreground hover:bg-primary/90"
-                  >
-                    <span>{ctaLabel}</span>
-                    <ArrowRight className="size-4" strokeWidth={1.9} />
-                  </Link>
-                </div>
-              </div>
+            <ShopImage
+              src={src}
+              alt={title}
+              fill
+              sizes="100vw"
+              className="object-cover object-center"
+            />
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/40 p-6 text-center text-white">
+              <h2 className="text-3xl font-black tracking-tight sm:text-5xl">
+                {title}
+              </h2>
+              <Link
+                href={cfg.ctaLink || "/shop"}
+                className="inline-flex min-h-11 items-center bg-white px-6 text-sm font-bold text-black"
+              >
+                {cfg.ctaLabel || "Explore Collection"}
+              </Link>
             </div>
           </section>
         );
       }
-
       case "story": {
-        const cfg = sectionConfig as StoryConfig;
-        const storyImage =
-          cfg.imageUrl ||
-          home.banners[0]?.desktopImageUrl ||
-          home.newArrivals[0]?.primaryImageUrl ||
-          "/demo/jacket-placeholder.webp";
+        const cfg = config as StoryConfig;
         const heading = cfg.heading || "Built in Dhaka. Tested for Daily Wear.";
-        const caption = cfg.caption || "";
-        const ctaLabel = cfg.ctaLabel || "Read Our Story";
-        const ctaLink = cfg.ctaLink || "/about";
-        const stats = Array.isArray(cfg.stats) ? cfg.stats.slice(0, 3) : [];
-
         return (
-          <section
-            key="story"
-            data-gsap-reveal
-            className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
-          >
-            <div className="grid grid-cols-1 border border-border bg-white md:grid-cols-2">
-              <div className="relative aspect-4/3 w-full bg-background md:aspect-auto md:min-h-75">
+          <section key={key} data-gsap-reveal className={WRAP}>
+            <div className="grid bg-white md:grid-cols-2">
+              <div className="relative min-h-72">
                 <ShopImage
-                  src={storyImage}
+                  src={
+                    cfg.imageUrl ||
+                    fallbackImage ||
+                    "/demo/jacket-placeholder.webp"
+                  }
                   alt={heading}
                   fill
                   sizes="(max-width: 768px) 100vw, 50vw"
                   className="object-cover object-center"
                 />
               </div>
-              <div className="flex flex-col justify-center p-6 sm:p-10">
-                <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-                  05 / Our Craft
-                </p>
-                <h2 className="mt-2 text-2xl font-black tracking-tight uppercase sm:text-3xl">
+              <div className="flex flex-col justify-center gap-4 p-6 sm:p-10">
+                <h2 className="text-2xl font-black tracking-tight sm:text-4xl">
                   {heading}
                 </h2>
-                {caption && (
-                  <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                    {caption}
+                {cfg.caption && (
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {cfg.caption}
                   </p>
                 )}
-                {stats.length > 0 && (
-                  <div className="mt-4 grid grid-cols-3 gap-2 border-y border-border py-3">
-                    {stats.map((st, idx) => (
-                      <div key={idx}>
-                        <p className="text-sm font-black tabular-nums">
-                          {st.value}
-                        </p>
-                        <p className="text-[10px] font-bold uppercase text-muted-foreground">
-                          {st.label}
-                        </p>
+                {!!cfg.stats?.length && (
+                  <dl className="flex flex-wrap gap-8">
+                    {cfg.stats.slice(0, 3).map((s, i) => (
+                      <div key={i}>
+                        <dt className="text-xl font-black">{s.value}</dt>
+                        <dd className="text-xs text-muted-foreground">
+                          {s.label}
+                        </dd>
                       </div>
                     ))}
-                  </div>
+                  </dl>
                 )}
-                <div className="mt-5">
-                  <Link
-                    href={ctaLink}
-                    className="inline-flex min-h-11 items-center gap-2 border border-primary bg-primary px-5 text-xs font-bold uppercase tracking-wider text-primary-foreground hover:bg-primary/90"
-                  >
-                    <span>{ctaLabel}</span>
-                    <ArrowRight className="size-4" strokeWidth={1.9} />
-                  </Link>
-                </div>
+                <Link href={cfg.ctaLink || "/about"} className={BUTTON}>
+                  {cfg.ctaLabel || "Read Our Story"}
+                </Link>
               </div>
             </div>
           </section>
         );
       }
-
       case "voices":
-        if (home.voices.length === 0) return null;
+        if (!home.voices.length) return null;
         return (
-          <section
-            key="voices"
-            data-gsap-reveal
-            className="mx-auto max-w-330 px-3 pt-10 sm:px-5 sm:pt-12"
-          >
-            <div className="border-b border-border pb-4">
-              <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-                06 / Worn &amp; Verified
-              </p>
-              <h2 className="mt-1 text-2xl font-black tracking-tight uppercase sm:text-3xl">
-                Customer Voices
-              </h2>
-            </div>
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
-              {home.voices.map((voice) => (
+          <section key={key} data-gsap-reveal className={WRAP}>
+            <Heading title="Customer Voices" />
+            <div className="flex flex-wrap gap-3">
+              {home.voices.map((v) => (
                 <figure
-                  key={voice.id}
-                  className="flex flex-col justify-between border border-border bg-white p-4"
+                  key={v.id}
+                  className="flex flex-1 basis-72 flex-col gap-3 bg-white p-5"
                 >
-                  <div>
-                    {/* Ordered product header */}
-                    <Link
-                      href={`/product/${voice.product.slug}`}
-                      className="flex items-center gap-3 border-b border-border pb-3 hover:bg-muted/40"
-                    >
-                      <div className="relative size-14 shrink-0 border border-border bg-background overflow-hidden">
-                        <ShopImage
-                          src={voice.product.primaryImageUrl}
-                          alt={voice.product.name}
-                          fill
-                          sizes="56px"
-                          className="object-cover object-top"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold">
-                          {voice.product.name}
-                        </p>
-                        <p className="text-xs font-bold text-muted-foreground tabular-nums">
-                          {formatBdtPaisa(voice.product.basePrice)}
-                        </p>
-                      </div>
-                    </Link>
-
-                    <div
-                      className="mt-3 flex items-center gap-1"
-                      aria-label={`${voice.rating} out of 5 stars`}
-                    >
-                      {Array.from({ length: 5 }).map((_, idx) => (
-                        <Star
-                          key={idx}
-                          className={
-                            idx < voice.rating
-                              ? "size-3.5 fill-foreground text-foreground"
-                              : "size-3.5 text-muted-foreground/40"
-                          }
-                          strokeWidth={1.9}
-                        />
-                      ))}
-                    </div>
-
-                    <blockquote className="mt-2.5 text-sm leading-relaxed text-foreground">
-                      &ldquo;{voice.text}&rdquo;
-                    </blockquote>
+                  <div
+                    className="flex gap-1"
+                    aria-label={`${v.rating} out of 5 stars`}
+                  >
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <Star
+                        key={i}
+                        className={
+                          i < v.rating
+                            ? "size-4 fill-black"
+                            : "size-4 opacity-30"
+                        }
+                      />
+                    ))}
                   </div>
-
-                  <figcaption className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="font-bold text-foreground">
-                      {voice.reviewerName}
-                    </span>
-                    {voice.isVerifiedPurchase && (
-                      <span className="border border-border bg-background px-2 py-0.5 text-[10px] font-bold uppercase text-foreground">
-                        Verified Buyer
+                  <blockquote className="flex-1 text-sm leading-relaxed">
+                    “{v.text}”
+                  </blockquote>
+                  <figcaption className="text-sm font-bold">
+                    {v.reviewerName}
+                    {v.isVerifiedPurchase && (
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                        Verified buyer
                       </span>
                     )}
                   </figcaption>
+                  <Link
+                    href={`/product/${v.product.slug}`}
+                    className="flex items-center gap-3 border-t border-border pt-3 text-xs"
+                  >
+                    <span className="relative size-12 shrink-0">
+                      <ShopImage
+                        src={v.product.primaryImageUrl}
+                        alt={v.product.name}
+                        fill
+                        sizes="48px"
+                      />
+                    </span>
+                    <span>
+                      {v.product.name}
+                      <b className="block">
+                        {formatBdtPaisa(v.product.basePrice)}
+                      </b>
+                    </span>
+                  </Link>
                 </figure>
               ))}
             </div>
           </section>
         );
-
       case "gallery": {
-        const cfg = sectionConfig as GalleryConfig;
-        const customItems =
-          Array.isArray(cfg.items) && cfg.items.length > 0 ? cfg.items : null;
-        const fallbackItems = [
-          ...home.newArrivals,
-          ...home.bestSellers,
-          ...home.hotDeals,
-        ]
-          .filter(
-            (p, idx, arr) =>
-              Boolean(p.primaryImageUrl) &&
-              arr.findIndex((x) => x.id === p.id) === idx,
-          )
-          .slice(0, 4)
-          .map((p) => ({
-            imageUrl: p.primaryImageUrl || "",
-            alt: p.name,
-            productSlug: p.slug,
-          }));
-
-        const galleryItems = customItems ?? fallbackItems;
-        if (galleryItems.length === 0) return null;
-
+        const cfg = config as GalleryConfig;
+        const items = cfg.items?.length
+          ? cfg.items
+          : [...home.newArrivals, ...home.bestSellers, ...home.hotDeals]
+              .filter(
+                (p, i, all) =>
+                  p.primaryImageUrl &&
+                  all.findIndex((x) => x.id === p.id) === i,
+              )
+              .slice(0, 4)
+              .map((p) => ({
+                imageUrl: p.primaryImageUrl || "",
+                alt: p.name,
+                productSlug: p.slug,
+              }));
+        if (!items.length) return null;
         return (
-          <section
-            key="gallery"
-            data-gsap-reveal
-            className="mx-auto max-w-330 px-3 pt-10 pb-8 sm:px-5 sm:pt-12"
-          >
-            <div className="flex items-end justify-between gap-4 border-b border-border pb-4">
-              <h2 className="text-xl font-black tracking-tight uppercase sm:text-2xl">
-                {cfg.heading || "#WearHefly"}
-              </h2>
-              <Link
-                href="/shop"
-                className="text-xs font-bold uppercase tracking-wider hover:underline"
-              >
-                Explore All
-              </Link>
+          <section key={key} data-gsap-reveal className="w-full">
+            <div className={WRAP}>
+              <Heading title={cfg.heading || "#WearHefly"} href="/shop" />
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {galleryItems.map((item, idx) => (
+            <div className="grid grid-cols-2 sm:grid-cols-4">
+              {items.map((item, i) => (
                 <Link
-                  key={`${item.imageUrl}-${idx}`}
+                  key={i}
                   href={
                     item.productSlug
                       ? `/product/${encodeURIComponent(item.productSlug)}`
                       : "/shop"
                   }
-                  className="hefly-card-media relative aspect-square border border-border bg-white overflow-hidden"
+                  className="hefly-card-media relative aspect-square"
                 >
                   <ShopImage
                     src={item.imageUrl || null}
@@ -525,7 +352,6 @@ export default async function HomePage() {
           </section>
         );
       }
-
       default:
         return null;
     }
@@ -535,11 +361,12 @@ export default async function HomePage() {
     <GsapHomeEffects>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <div className="pb-8">
-        <HeroSlider banners={home.banners} />
-        {orderedActiveKeys.map((key) => renderSection(key))}
+      <HeroSlider banners={home.banners} brandName={brandName} />
+      {/* one gap value controls all section spacing */}
+      <div className="flex flex-col gap-8 pt-6 sm:gap-10 sm:pt-8">
+        {keys.map(render)}
       </div>
     </GsapHomeEffects>
   );
