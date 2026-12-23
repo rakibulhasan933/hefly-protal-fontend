@@ -1,13 +1,23 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Loader2, Tag, X } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  ShieldCheck,
+  Tag,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/components/auth/auth-provider";
 import { useCart } from "@/components/cart/cart-provider";
+import { ShopImage } from "@/components/shop/shop-image";
+import {
+  TurnstileWidget,
+  type TurnstileWidgetHandle,
+} from "@/components/shop/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,10 +31,9 @@ import {
   trackShopFunnelEvent,
 } from "@/lib/tracking";
 import {
-  BD_PHONE_REGEX,
   formatBdtPaisa,
+  isValidBdPhone,
   type CouponEvaluationDto,
-  type CustomerAddressDto,
   type DeliveryZone,
   type OrderConfirmationDto,
   type PublicSettingsDto,
@@ -38,27 +47,37 @@ function createIdempotencyKey(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+type FieldErrors = Partial<
+  Record<
+    | "recipientName"
+    | "phone"
+    | "email"
+    | "addressLine"
+    | "area"
+    | "district"
+    | "bkashTxnId"
+    | "turnstile",
+    string
+  >
+>;
+
 export function CheckoutClient({
   publicSettings,
 }: {
   publicSettings: PublicSettingsDto;
 }) {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
   const { items, subtotalPaisa, clearCart } = useCart();
 
-  React.useEffect(() => {
-    if (!authLoading && !user) {
-      router.replace("/login?next=/checkout");
-    }
-  }, [authLoading, user, router]);
-
   const [formToken, setFormToken] = React.useState<string>("");
-  const [honeypot, setHoneypot] = React.useState<string>("");
-  const [savedAddresses, setSavedAddresses] = React.useState<
-    CustomerAddressDto[]
-  >([]);
-  const [selectedAddressId, setSelectedAddressId] = React.useState<string>("");
+  const [companyWebsite, setCompanyWebsite] = React.useState<string>("");
+  const [turnstileToken, setTurnstileToken] = React.useState<string>("");
+  const turnstileRef = React.useRef<TurnstileWidgetHandle | null>(null);
+  const turnstileSiteKey =
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || "";
+  const turnstileActive = Boolean(
+    publicSettings.turnstileEnabled && turnstileSiteKey,
+  );
 
   const [recipientName, setRecipientName] = React.useState("");
   const [phone, setPhone] = React.useState("");
@@ -68,14 +87,13 @@ export function CheckoutClient({
   const [district, setDistrict] = React.useState("Dhaka");
   const [deliveryZone, setDeliveryZone] =
     React.useState<DeliveryZone>("inside_dhaka");
-  const prefilledUserRef = React.useRef<string | null>(null);
 
   const defaultMethod = publicSettings.paymentMethods.codEnabled
     ? "cod"
     : "bkash_manual";
-  const [paymentMethod, setPaymentMethod] = React.useState<"cod" | "bkash_manual">(
-    defaultMethod,
-  );
+  const [paymentMethod, setPaymentMethod] = React.useState<
+    "cod" | "bkash_manual"
+  >(defaultMethod);
   const [bkashTxnId, setBkashTxnId] = React.useState("");
 
   const [couponInput, setCouponInput] = React.useState("");
@@ -85,7 +103,47 @@ export function CheckoutClient({
 
   const [submitting, setSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
+
   const checkoutTrackedRef = React.useRef(false);
+  const idempotencyKeyRef = React.useRef<string>(createIdempotencyKey());
+  const cartSignature = React.useMemo(
+    () => items.map((i) => `${i.variantId}:${i.qty}`).join("|"),
+    [items],
+  );
+
+  React.useEffect(() => {
+    idempotencyKeyRef.current = createIdempotencyKey();
+  }, [cartSignature]);
+
+  const refreshCheckoutToken = React.useCallback(async () => {
+    try {
+      const res = await shopProxyFetch<{ formToken: string }>(
+        "/abuse/checkout-token",
+      );
+      if (res.formToken) {
+        setFormToken(res.formToken);
+        return res.formToken;
+      }
+    } catch {
+      // Non-fatal; user can still retry if network recovers
+    }
+    return "";
+  }, []);
+
+  React.useEffect(() => {
+    let active = true;
+    shopProxyFetch<{ formToken: string }>("/abuse/checkout-token")
+      .then((res) => {
+        if (active && res.formToken) {
+          setFormToken(res.formToken);
+        }
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   React.useEffect(() => {
     if (items.length === 0 || checkoutTrackedRef.current) return;
@@ -108,8 +166,8 @@ export function CheckoutClient({
   // Step-1 checkout lead capture for abandoned-cart recovery
   React.useEffect(() => {
     if (items.length === 0) return;
-    const cleanPhone = phone.replace(/\s+/g, "");
-    const hasPhone = BD_PHONE_REGEX.test(cleanPhone);
+    const cleanPhone = phone.replace(/[^\d+]/g, "");
+    const hasPhone = isValidBdPhone(cleanPhone);
     const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
     if (!hasPhone && !hasEmail) return;
 
@@ -135,70 +193,6 @@ export function CheckoutClient({
     return () => globalThis.clearTimeout(timer);
   }, [items, phone, email, recipientName]);
 
-  React.useEffect(() => {
-    let active = true;
-    shopProxyFetch<{ formToken: string }>("/auth/form-token")
-      .then((res) => {
-        if (active && res.formToken) {
-          setFormToken(res.formToken);
-        }
-      })
-      .catch(() => {
-        // Non-fatal; backend handles absent/expired form token if disabled or user retries
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const applySavedAddress = React.useCallback((addr: CustomerAddressDto) => {
-    setSelectedAddressId(addr.id);
-    setRecipientName(addr.recipientName);
-    setPhone(addr.phone);
-    setAddressLine(addr.addressLine);
-    setArea(addr.area);
-    setDistrict(addr.district);
-    setDeliveryZone(addr.zone);
-  }, []);
-
-  React.useEffect(() => {
-    if (!user?.id || prefilledUserRef.current === user.id) return;
-    prefilledUserRef.current = user.id;
-    let active = true;
-
-    shopProxyFetch<CustomerAddressDto[]>("/account/addresses")
-      .then((list) => {
-        if (!active) return;
-        const addrs = Array.isArray(list) ? list : [];
-        setSavedAddresses(addrs);
-        const def = addrs.find((a) => a.isDefault) ?? addrs[0];
-        if (def) {
-          setSelectedAddressId(def.id);
-          setRecipientName((prev) => prev || def.recipientName);
-          setPhone((prev) => prev || def.phone);
-          setEmail((prev) => prev || user.email);
-          setAddressLine((prev) => prev || def.addressLine);
-          setArea((prev) => prev || def.area);
-          setDistrict((prev) => (prev === "Dhaka" ? def.district : prev));
-          setDeliveryZone(def.zone);
-        } else {
-          setRecipientName((prev) => prev || user.name);
-          setPhone((prev) => prev || user.phone || "");
-          setEmail((prev) => prev || user.email);
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        setRecipientName((prev) => prev || user.name);
-        setPhone((prev) => prev || user.phone || "");
-        setEmail((prev) => prev || user.email);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [user]);
-
   const baseDeliveryCharge =
     deliveryZone === "inside_dhaka"
       ? publicSettings.deliveryCharges.insideDhakaPaisa
@@ -216,6 +210,15 @@ export function CheckoutClient({
 
   const discountTotal = appliedCoupon?.discountTotalPaisa ?? 0;
   const grandTotal = Math.max(0, subtotalPaisa + deliveryCharge - discountTotal);
+
+  const clearFieldError = (field: keyof FieldErrors) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const handleApplyCoupon = async () => {
     const code = couponInput.trim().toUpperCase();
@@ -253,53 +256,81 @@ export function CheckoutClient({
     e.preventDefault();
     setFormError(null);
 
-    if (authLoading || !user) {
-    return (
-      <div className="mx-auto flex max-w-md items-center justify-center border border-border bg-white px-6 py-16 text-sm font-semibold text-muted-foreground gap-2">
-        <Loader2 className="size-4 animate-spin" strokeWidth={2} />
-        <span>
-          {authLoading ? "Checking your session..." : "Redirecting to sign in..."}
-        </span>
-      </div>
-    );
-  }
-
-  if (items.length === 0) {
-      setFormError("Your cart is empty.");
+    if (items.length === 0) {
+      const msg = "Your cart is empty.";
+      setFormError(msg);
+      toast.error(msg);
       return;
     }
 
+    const errors: FieldErrors = {};
     if (recipientName.trim().length < 2) {
-      setFormError("Please enter your full name.");
-      return;
+      errors.recipientName = "Enter your full name (at least 2 characters).";
     }
 
     const cleanPhone = phone.replace(/[^\d+]/g, "");
-    if (!BD_PHONE_REGEX.test(cleanPhone)) {
-      setFormError(
-        "Enter a valid Bangladesh mobile number (e.g. 01712345678).",
-      );
-      return;
+    if (!isValidBdPhone(cleanPhone)) {
+      errors.phone =
+        "Enter a valid 11-digit Bangladesh mobile number (e.g. 01712345678).";
     }
 
-    if (addressLine.trim().length < 4 || area.trim().length < 2) {
-      setFormError("Please enter your full delivery address and area.");
-      return;
+    if (
+      email.trim().length > 0 &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ) {
+      errors.email = "Enter a valid email address or leave this blank.";
+    }
+
+    if (addressLine.trim().length < 5) {
+      errors.addressLine = "Enter your house, road, and full street address.";
+    }
+
+    if (area.trim().length < 2) {
+      errors.area = "Enter your area or thana.";
+    }
+
+    if (district.trim().length < 2) {
+      errors.district = "Enter your district.";
     }
 
     if (paymentMethod === "bkash_manual" && bkashTxnId.trim().length < 4) {
-      setFormError("Please enter your bKash Transaction ID.");
+      errors.bkashTxnId = "Enter your bKash Transaction ID.";
+    }
+
+    if (turnstileActive && !turnstileToken) {
+      errors.turnstile = "Complete the security check before placing your order.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      const firstMsg =
+        Object.values(errors)[0] || "Please check the highlighted fields.";
+      setFormError(firstMsg);
+      toast.error(firstMsg);
       return;
     }
 
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      const offlineMsg =
+        "You appear to be offline. Reconnect and try placing your order again.";
+      setFormError(offlineMsg);
+      toast.error(offlineMsg);
+      return;
+    }
+
+    setFieldErrors({});
     setSubmitting(true);
+
     try {
-      const idempotencyKey = createIdempotencyKey();
+      let activeFormToken = formToken;
+      if (!activeFormToken) {
+        activeFormToken = await refreshCheckoutToken();
+      }
 
       const order = await shopProxyFetch<OrderConfirmationDto>("/orders", {
         method: "POST",
         headers: {
-          "Idempotency-Key": idempotencyKey,
+          "Idempotency-Key": idempotencyKeyRef.current,
         },
         body: JSON.stringify({
           recipientName: recipientName.trim(),
@@ -320,47 +351,46 @@ export function CheckoutClient({
           campaignSource: readCampaignSource(),
           guestToken: getOrCreateGuestCartId() || undefined,
           ...getMetaCookies(),
-          website: honeypot,
-          formToken: formToken || undefined,
+          companyWebsite,
+          formToken: activeFormToken || undefined,
+          turnstileToken: turnstileToken || undefined,
         }),
       });
 
-      try {
-        window.sessionStorage.setItem(
-          "hefly_last_order",
-          JSON.stringify(order),
-        );
-      } catch {
-        // Non-fatal
-      }
-
       clearCart();
+      idempotencyKeyRef.current = createIdempotencyKey();
       toast.success(`Order ${order.orderNumber} placed!`);
+      const receiptQuery = order.receiptToken
+        ? `&receipt=${encodeURIComponent(order.receiptToken)}`
+        : "";
       router.push(
-        `/order-success?order=${encodeURIComponent(order.orderNumber)}`,
+        `/order-success?order=${encodeURIComponent(order.orderNumber)}${receiptQuery}`,
       );
     } catch (err) {
-      const msg =
-        err instanceof ShopApiError
-          ? err.message
-          : "Could not place order. Please try again.";
+      let msg = "Could not place order. Please try again.";
+      if (err instanceof ShopApiError) {
+        if (err.statusCode === 429) {
+          msg = "Too many attempts. Please wait a few minutes and try again.";
+        } else if (err.statusCode >= 500) {
+          msg =
+            "Our server had a temporary hiccup. Your details are saved — please try again.";
+        } else {
+          msg = err.message;
+        }
+      }
       setFormError(msg);
       toast.error(msg);
+
+      // Reset single-use Turnstile & checkout token on failed attempts
+      turnstileRef.current?.reset();
+      void refreshCheckoutToken();
+      if (err instanceof ShopApiError && err.statusCode === 409) {
+        idempotencyKeyRef.current = createIdempotencyKey();
+      }
     } finally {
       setSubmitting(false);
     }
   };
-
-  if (authLoading || !user) {
-    return (
-      <div className="mx-auto flex max-w-md items-center justify-center border border-border bg-white px-6 py-16 text-sm font-semibold text-muted-foreground gap-2">
-        <Loader2 className="size-4 animate-spin" strokeWidth={2} />
-        <span>
-          {authLoading ? "Checking your session..." : "Redirecting to sign in..."}
-        </span>
-      </div>
-    );
-  }
 
   if (items.length === 0) {
     return (
@@ -382,19 +412,20 @@ export function CheckoutClient({
   return (
     <form
       onSubmit={handlePlaceOrder}
+      noValidate
       className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start"
     >
-      {/* Hidden anti-bot honeypot field (§13) */}
+      {/* Hidden anti-bot honeypot trap */}
       <div className="sr-only" aria-hidden="true">
-        <label htmlFor="hp-website">Website</label>
+        <label htmlFor="hp-company-website">Company Website</label>
         <input
-          id="hp-website"
-          name="website"
+          id="hp-company-website"
+          name="companyWebsite"
           type="text"
           tabIndex={-1}
           autoComplete="off"
-          value={honeypot}
-          onChange={(e) => setHoneypot(e.target.value)}
+          value={companyWebsite}
+          onChange={(e) => setCompanyWebsite(e.target.value)}
         />
       </div>
 
@@ -411,34 +442,14 @@ export function CheckoutClient({
         )}
 
         <section className="border border-border bg-white p-5 sm:p-6 space-y-4">
-          <h2 className="text-sm font-extrabold uppercase tracking-wider border-b border-border pb-3">
-            1. Delivery Details
-          </h2>
-
-          {savedAddresses.length > 0 && (
-            <div className="space-y-2 border border-border bg-background/40 p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Saved Addresses
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {savedAddresses.map((addr) => (
-                  <button
-                    key={addr.id}
-                    type="button"
-                    onClick={() => applySavedAddress(addr)}
-                    className={cn(
-                      "min-h-9 border px-3 text-xs font-bold uppercase transition-colors",
-                      selectedAddressId === addr.id
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-white hover:bg-muted",
-                    )}
-                  >
-                    {addr.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <h2 className="text-sm font-extrabold uppercase tracking-wider">
+              1. Delivery Details
+            </h2>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              No Account Required
+            </span>
+          </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -446,11 +457,23 @@ export function CheckoutClient({
               <Input
                 id="co-name"
                 required
+                aria-invalid={Boolean(fieldErrors.recipientName)}
                 value={recipientName}
-                onChange={(e) => setRecipientName(e.target.value)}
+                onChange={(e) => {
+                  setRecipientName(e.target.value);
+                  clearFieldError("recipientName");
+                }}
                 placeholder="e.g. Tariq Rahman"
-                className="mt-1.5"
+                className={cn(
+                  "mt-1.5",
+                  fieldErrors.recipientName && "border-destructive",
+                )}
               />
+              {fieldErrors.recipientName && (
+                <p className="mt-1 text-xs font-medium text-destructive">
+                  {fieldErrors.recipientName}
+                </p>
+              )}
             </div>
 
             <div>
@@ -459,24 +482,48 @@ export function CheckoutClient({
                 id="co-phone"
                 type="tel"
                 required
+                aria-invalid={Boolean(fieldErrors.phone)}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  clearFieldError("phone");
+                }}
                 placeholder="01XXXXXXXXX"
-                className="mt-1.5"
+                className={cn(
+                  "mt-1.5",
+                  fieldErrors.phone && "border-destructive",
+                )}
               />
+              {fieldErrors.phone && (
+                <p className="mt-1 text-xs font-medium text-destructive">
+                  {fieldErrors.phone}
+                </p>
+              )}
             </div>
           </div>
 
           <div>
-            <Label htmlFor="co-email">Email (Optional, for order link)</Label>
+            <Label htmlFor="co-email">Email (Optional, for updates)</Label>
             <Input
               id="co-email"
               type="email"
+              aria-invalid={Boolean(fieldErrors.email)}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                clearFieldError("email");
+              }}
               placeholder="name@example.com"
-              className="mt-1.5"
+              className={cn(
+                "mt-1.5",
+                fieldErrors.email && "border-destructive",
+              )}
             />
+            {fieldErrors.email && (
+              <p className="mt-1 text-xs font-medium text-destructive">
+                {fieldErrors.email}
+              </p>
+            )}
           </div>
 
           <div>
@@ -484,11 +531,23 @@ export function CheckoutClient({
             <Input
               id="co-address"
               required
+              aria-invalid={Boolean(fieldErrors.addressLine)}
               value={addressLine}
-              onChange={(e) => setAddressLine(e.target.value)}
+              onChange={(e) => {
+                setAddressLine(e.target.value);
+                clearFieldError("addressLine");
+              }}
               placeholder="House, Road, Block / Holding No."
-              className="mt-1.5"
+              className={cn(
+                "mt-1.5",
+                fieldErrors.addressLine && "border-destructive",
+              )}
             />
+            {fieldErrors.addressLine && (
+              <p className="mt-1 text-xs font-medium text-destructive">
+                {fieldErrors.addressLine}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -497,11 +556,23 @@ export function CheckoutClient({
               <Input
                 id="co-area"
                 required
+                aria-invalid={Boolean(fieldErrors.area)}
                 value={area}
-                onChange={(e) => setArea(e.target.value)}
+                onChange={(e) => {
+                  setArea(e.target.value);
+                  clearFieldError("area");
+                }}
                 placeholder="e.g. Dhanmondi"
-                className="mt-1.5"
+                className={cn(
+                  "mt-1.5",
+                  fieldErrors.area && "border-destructive",
+                )}
               />
+              {fieldErrors.area && (
+                <p className="mt-1 text-xs font-medium text-destructive">
+                  {fieldErrors.area}
+                </p>
+              )}
             </div>
 
             <div>
@@ -509,11 +580,23 @@ export function CheckoutClient({
               <Input
                 id="co-district"
                 required
+                aria-invalid={Boolean(fieldErrors.district)}
                 value={district}
-                onChange={(e) => setDistrict(e.target.value)}
+                onChange={(e) => {
+                  setDistrict(e.target.value);
+                  clearFieldError("district");
+                }}
                 placeholder="Dhaka"
-                className="mt-1.5"
+                className={cn(
+                  "mt-1.5",
+                  fieldErrors.district && "border-destructive",
+                )}
               />
+              {fieldErrors.district && (
+                <p className="mt-1 text-xs font-medium text-destructive">
+                  {fieldErrors.district}
+                </p>
+              )}
             </div>
           </div>
         </section>
@@ -597,9 +680,10 @@ export function CheckoutClient({
 
           <RadioGroup
             value={paymentMethod}
-            onValueChange={(val) =>
-              setPaymentMethod(val === "bkash_manual" ? "bkash_manual" : "cod")
-            }
+            onValueChange={(val) => {
+              setPaymentMethod(val === "bkash_manual" ? "bkash_manual" : "cod");
+              clearFieldError("bkashTxnId");
+            }}
             className="space-y-3"
           >
             {publicSettings.paymentMethods.codEnabled && (
@@ -665,11 +749,23 @@ export function CheckoutClient({
                 <Input
                   id="co-bkash-txn"
                   required={paymentMethod === "bkash_manual"}
+                  aria-invalid={Boolean(fieldErrors.bkashTxnId)}
                   value={bkashTxnId}
-                  onChange={(e) => setBkashTxnId(e.target.value)}
+                  onChange={(e) => {
+                    setBkashTxnId(e.target.value);
+                    clearFieldError("bkashTxnId");
+                  }}
                   placeholder="e.g. 9K7A2B1C3D"
-                  className="mt-1.5 uppercase"
+                  className={cn(
+                    "mt-1.5 uppercase",
+                    fieldErrors.bkashTxnId && "border-destructive",
+                  )}
                 />
+                {fieldErrors.bkashTxnId && (
+                  <p className="mt-1 text-xs font-medium text-destructive">
+                    {fieldErrors.bkashTxnId}
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -686,15 +782,13 @@ export function CheckoutClient({
           {items.map((item) => (
             <li key={item.variantId} className="flex items-center gap-3 py-3">
               <div className="relative h-14 w-12 shrink-0 border border-border bg-background overflow-hidden">
-                {item.imageUrl ? (
-                  <Image
-                    src={item.imageUrl}
-                    alt={item.productName}
-                    fill
-                    sizes="48px"
-                    className="object-cover"
-                  />
-                ) : null}
+                <ShopImage
+                  src={item.imageUrl}
+                  alt={item.productName}
+                  fill
+                  sizes="48px"
+                  className="object-cover object-top"
+                />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-bold">{item.productName}</p>
@@ -714,10 +808,7 @@ export function CheckoutClient({
           {appliedCoupon ? (
             <div className="flex items-center justify-between border border-border bg-background/60 px-3 py-2 text-xs">
               <div className="flex items-center gap-2 font-bold">
-                <CheckCircle2
-                  className="size-4 text-success"
-                  strokeWidth={2}
-                />
+                <CheckCircle2 className="size-4 text-success" strokeWidth={2} />
                 <span>Coupon {appliedCoupon.code} applied</span>
               </div>
               <button
@@ -787,6 +878,27 @@ export function CheckoutClient({
           </div>
         </div>
 
+        {turnstileActive && (
+          <div className="border-t border-border pt-3 space-y-1.5">
+            <TurnstileWidget
+              ref={turnstileRef}
+              enabled={turnstileActive}
+              onToken={(tok) => {
+                setTurnstileToken(tok);
+                clearFieldError("turnstile");
+              }}
+              onError={() => {
+                toast.error("Security check failed to load. Please refresh or retry.");
+              }}
+            />
+            {fieldErrors.turnstile && (
+              <p className="text-xs font-medium text-destructive">
+                {fieldErrors.turnstile}
+              </p>
+            )}
+          </div>
+        )}
+
         <Button type="submit" disabled={submitting} size="lg" className="w-full">
           {submitting && (
             <Loader2 className="size-4 animate-spin" strokeWidth={2} />
@@ -794,8 +906,11 @@ export function CheckoutClient({
           <span>{submitting ? "Placing Order..." : "Confirm Order"}</span>
         </Button>
 
-        <p className="text-[11px] text-muted-foreground text-center">
-          Our team may call to confirm Cash on Delivery orders before dispatch.
+        <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground text-center">
+          <ShieldCheck className="size-3.5 shrink-0" strokeWidth={1.9} />
+          <span>
+            Our team calls to confirm Cash on Delivery orders before dispatch.
+          </span>
         </p>
       </aside>
     </form>

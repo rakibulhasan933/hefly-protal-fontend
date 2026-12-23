@@ -16,7 +16,7 @@ import {
   Star,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/components/auth/auth-provider";
+import { shopProxyFetch, ShopApiError } from "@/lib/api";
 import { useCart } from "@/components/cart/cart-provider";
 import { ProductImageMagnifier } from "@/components/shop/product-image-magnifier";
 import { ShopImage } from "@/components/shop/shop-image";
@@ -35,8 +35,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { ShopApiError, shopProxyFetch } from "@/lib/api";
 import { generateTrackingEventId, trackShopFunnelEvent } from "@/lib/tracking";
 import {
   formatBdtPaisa,
@@ -58,7 +56,6 @@ export function ProductDetailClient({
   publicSettings: PublicSettingsDto;
 }) {
   const router = useRouter();
-  const { user } = useAuth();
   const { addItem, isWishlisted, toggleWishlist } = useCart();
 
   const images = product.images;
@@ -99,27 +96,14 @@ export function ProductDetailClient({
   const firstAvailable =
     product.variants.find((v) => v.stockQty > 0) ?? product.variants[0];
 
-  const preferredSize = user?.preferredSize ?? null;
-  const preferredVariant = React.useMemo(() => {
-    if (!preferredSize) return null;
-    const target = preferredSize.trim().toUpperCase();
-    return (
-      product.variants.find(
-        (v) => v.size.toUpperCase() === target && v.stockQty > 0,
-      ) ?? null
-    );
-  }, [product.variants, preferredSize]);
-
   const [pickedColour, setPickedColour] = React.useState<string | null>(null);
   const [pickedVariantId, setPickedVariantId] = React.useState<string | null>(
     null,
   );
   const [qty, setQty] = React.useState(1);
 
-  const selectedColour =
-    pickedColour ?? preferredVariant?.colour ?? firstAvailable?.colour ?? "";
-  const selectedVariantId =
-    pickedVariantId ?? preferredVariant?.id ?? firstAvailable?.id ?? "";
+  const selectedColour = pickedColour ?? firstAvailable?.colour ?? "";
+  const selectedVariantId = pickedVariantId ?? firstAvailable?.id ?? "";
 
   const variantsForColour = React.useMemo(
     () =>
@@ -140,15 +124,7 @@ export function ProductDetailClient({
   const handleColourChange = (colour: string) => {
     setPickedColour(colour);
     const matches = product.variants.filter((v) => v.colour === colour);
-    const targetSize = user?.preferredSize?.trim().toUpperCase();
-    const pick =
-      (targetSize
-        ? matches.find(
-            (v) => v.size.toUpperCase() === targetSize && v.stockQty > 0,
-          )
-        : undefined) ??
-      matches.find((v) => v.stockQty > 0) ??
-      matches[0];
+    const pick = matches.find((v) => v.stockQty > 0) ?? matches[0];
     if (pick) {
       setPickedVariantId(pick.id);
       setQty(1);
@@ -230,7 +206,7 @@ export function ProductDetailClient({
     });
 
     if (goCheckout) {
-      router.push(user ? "/checkout" : "/login?next=/checkout");
+      router.push("/checkout");
     }
   };
 
@@ -241,9 +217,6 @@ export function ProductDetailClient({
   const [reviewsMeta, setReviewsMeta] = React.useState(initialReviews.meta);
   const [reviewsLoading, setReviewsLoading] = React.useState(false);
   const [reviewsError, setReviewsError] = React.useState<string | null>(null);
-  const [reviewRating, setReviewRating] = React.useState(5);
-  const [reviewText, setReviewText] = React.useState("");
-  const [reviewSubmitting, setReviewSubmitting] = React.useState(false);
 
   const loadReviewsPage = async (targetPage: number) => {
     setReviewsLoading(true);
@@ -261,42 +234,6 @@ export function ProductDetailClient({
       toast.error(msg);
     } finally {
       setReviewsLoading(false);
-    }
-  };
-
-  const handleSubmitReview = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) {
-      toast.error("Please sign in to your account to submit a review.");
-      return;
-    }
-    if (reviewText.trim().length < 4) {
-      toast.error("Please write at least a short sentence for your review.");
-      return;
-    }
-
-    setReviewSubmitting(true);
-    try {
-      await shopProxyFetch(
-        `/products/${encodeURIComponent(product.slug)}/reviews`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            rating: reviewRating,
-            text: reviewText.trim(),
-          }),
-        },
-      );
-      setReviewText("");
-      toast.success("Review submitted! It will appear once approved.");
-    } catch (err) {
-      const msg =
-        err instanceof ShopApiError
-          ? err.message
-          : "Could not submit your review.";
-      toast.error(msg);
-    } finally {
-      setReviewSubmitting(false);
     }
   };
 
@@ -601,8 +538,7 @@ export function ProductDetailClient({
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-7 space-y-4">
+        <div className="mt-6 space-y-4">
             {reviewsError && (
               <div className="flex flex-wrap items-center justify-between gap-2 border border-destructive/40 bg-destructive/5 p-3 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-destructive">
@@ -674,81 +610,6 @@ export function ProductDetailClient({
               totalPages={reviewsMeta.totalPages}
               onPageChange={(targetPage) => void loadReviewsPage(targetPage)}
             />
-          </div>
-
-          <form
-            onSubmit={handleSubmitReview}
-            className="lg:col-span-5 border border-border bg-background/40 p-5 space-y-4 self-start"
-          >
-            <h3 className="text-sm font-extrabold uppercase tracking-wider">
-              Write a Review
-            </h3>
-
-            {!user && (
-              <p className="border border-border bg-white p-3 text-xs text-muted-foreground">
-                <Link
-                  href="/account"
-                  className="font-bold text-foreground underline underline-offset-4"
-                >
-                  Sign in
-                </Link>{" "}
-                with your account to post a review.
-              </p>
-            )}
-
-            <div>
-              <p className="text-xs font-bold uppercase text-muted-foreground">
-                Rating
-              </p>
-              <div className="mt-2 flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((score) => (
-                  <button
-                    key={score}
-                    type="button"
-                    onClick={() => setReviewRating(score)}
-                    aria-label={`${score} stars`}
-                    className="inline-flex size-10 items-center justify-center border border-border bg-white hover:bg-muted"
-                  >
-                    <Star
-                      className={cn(
-                        "size-4",
-                        score <= reviewRating
-                          ? "fill-foreground text-foreground"
-                          : "text-muted-foreground/40",
-                      )}
-                      strokeWidth={1.9}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="review-text"
-                className="block text-xs font-bold uppercase text-muted-foreground"
-              >
-                Your Experience
-              </label>
-              <Textarea
-                id="review-text"
-                value={reviewText}
-                onChange={(e) => setReviewText(e.target.value)}
-                placeholder="Share fit, fabric quality, or sizing notes..."
-                className="mt-1.5"
-                rows={3}
-              />
-            </div>
-
-            <Button type="submit" disabled={reviewSubmitting} className="w-full">
-              {reviewSubmitting && (
-                <Loader2 className="size-4 animate-spin" strokeWidth={2} />
-              )}
-              <span>
-                {reviewSubmitting ? "Submitting..." : "Submit Review"}
-              </span>
-            </Button>
-          </form>
         </div>
       </section>
 

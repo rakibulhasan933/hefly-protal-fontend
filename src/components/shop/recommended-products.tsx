@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useAuth } from "@/components/auth/auth-provider";
 import { ProductCard } from "@/components/shop/product-card";
 import { shopProxyFetch } from "@/lib/api";
 import type {
@@ -20,13 +19,10 @@ export function RecommendedProducts({
   initialItems?: ProductCardDto[];
   limit?: number;
 }) {
-  const { user, loading: authLoading } = useAuth();
   const [items, setItems] = React.useState<ProductCardDto[]>(initialItems);
-  const userId = user?.id ?? null;
 
   React.useEffect(() => {
-    if (authLoading) return;
-    if (!userId && initialItems.length > 0) return;
+    if (initialItems.length > 0) return;
 
     let active = true;
     const qs = new URLSearchParams();
@@ -46,7 +42,7 @@ export function RecommendedProducts({
     return () => {
       active = false;
     };
-  }, [authLoading, userId, productSlug, limit, initialItems.length]);
+  }, [productSlug, limit, initialItems.length]);
 
   if (items.length === 0) return null;
 

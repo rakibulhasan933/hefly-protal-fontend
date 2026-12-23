@@ -9,12 +9,11 @@ import {
   ArrowUpRight,
   Heart,
   Menu,
+  PackageSearch,
   Search,
   ShoppingBag,
-  User,
   X,
 } from "lucide-react";
-import { useAuth } from "@/components/auth/auth-provider";
 import { useCart } from "@/components/cart/cart-provider";
 import { shopProxyFetch } from "@/lib/api";
 import {
@@ -53,8 +52,6 @@ export function Navbar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user } = useAuth();
-  const firstName = user ? user.name.trim().split(/\s+/)[0] : null;
   const {
     totalItems,
     wishlist,
@@ -155,7 +152,7 @@ export function Navbar({
     { href: "/", label: "HOME" },
     { href: "/shop", label: "SHOP" },
     { href: "/shop?sort=best_selling", label: "BEST SELLERS" },
-    { href: "/track", label: "TRACK ORDER" },
+    { href: "/track-order", label: "TRACK ORDER" },
     { href: "/about", label: "ABOUT" },
   ];
 
@@ -254,16 +251,12 @@ export function Navbar({
               </Link>
 
               <Link
-                href="/account"
-                aria-label="Account"
-                className="hidden sm:inline-flex min-h-11 items-center gap-1.5 px-2.5 hover:bg-muted"
+                href="/track-order"
+                aria-label="Track Order"
+                className="hidden sm:inline-flex min-h-11 items-center gap-1.5 px-2.5 text-xs font-bold uppercase tracking-wider hover:bg-muted"
               >
-                <User className="size-5 shrink-0" strokeWidth={1.9} />
-                {firstName && (
-                  <span className="max-w-24 truncate text-xs font-bold uppercase tracking-wider">
-                    {firstName}
-                  </span>
-                )}
+                <PackageSearch className="size-4 shrink-0" strokeWidth={1.9} />
+                <span>Track Order</span>
               </Link>
 
               <button
@@ -287,13 +280,7 @@ export function Navbar({
           {mobileMenuOpen && (
             <div className="border-t border-border bg-white px-4 py-3 lg:hidden">
               <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
-                {[
-                  ...navItems,
-                  {
-                    href: "/account",
-                    label: firstName ? `MY ACCOUNT (${firstName})` : "MY ACCOUNT",
-                  },
-                ].map((item) => (
+                {navItems.map((item) => (
                   <Link
                     key={item.href}
                     href={item.href}

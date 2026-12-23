@@ -72,13 +72,8 @@ export function Footer({
             </h3>
             <ul className="mt-3 space-y-2 text-sm">
               <li>
-                <Link href="/track" className="hover:underline">
+                <Link href="/track-order" className="hover:underline">
                   Track Order
-                </Link>
-              </li>
-              <li>
-                <Link href="/account" className="hover:underline">
-                  My Account
                 </Link>
               </li>
               <li>

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
-import { useAuth } from "@/components/auth/auth-provider";
 import { useCart } from "@/components/cart/cart-provider";
 import { ShopImage } from "@/components/shop/shop-image";
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,6 @@ export function CartClient({
 }: {
   publicSettings: PublicSettingsDto;
 }) {
-  const { user } = useAuth();
   const { items, subtotalPaisa, updateQty, removeItem } = useCart();
 
   if (items.length === 0) {
@@ -159,9 +157,9 @@ export function CartClient({
         <Button
           size="lg"
           className="w-full"
-          render={<Link href={user ? "/checkout" : "/login?next=/checkout"} />}
+          render={<Link href="/checkout" />}
         >
-          <span>{user ? "Proceed to Checkout" : "Sign In to Checkout"}</span>
+          <span>Proceed to Checkout</span>
           <ArrowRight className="size-4" strokeWidth={1.9} />
         </Button>
       </aside>

@@ -2,7 +2,7 @@
 
 import { RouteErrorCard } from "@/components/ui/route-error";
 
-export default function AccountOrdersError({
+export default function TrackOrderError({
   reset,
 }: {
   error: Error & { digest?: string };
@@ -10,11 +10,11 @@ export default function AccountOrdersError({
 }) {
   return (
     <RouteErrorCard
-      title="Could not load orders"
-      message="We ran into an error fetching your orders. Please try again."
+      title="Order tracking unavailable"
+      message="We couldn't load the order tracking form right now. Please try again."
       reset={reset}
-      homeHref="/account"
-      homeLabel="Back to Account"
+      homeHref="/"
+      homeLabel="Back to Home"
     />
   );
 }

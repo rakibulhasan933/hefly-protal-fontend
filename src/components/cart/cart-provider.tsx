@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -14,10 +13,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { shopProxyFetch } from "@/lib/api";
 import {
   formatBdtPaisa,
-  type CartResponseDto,
   type ProductCardDto,
   type PublicSettingsDto,
 } from "@/lib/contracts";
@@ -53,14 +50,12 @@ interface CartContextValue {
   updateQty: (variantId: string, qty: number) => void;
   removeItem: (variantId: string) => void;
   clearCart: () => void;
-  hydrateServerCart: (serverCart: CartResponseDto, opts?: { openDrawer?: boolean }) => void;
   toggleWishlist: (product: WishlistItem) => void;
   isWishlisted: (productId: string) => boolean;
 }
 
 const CART_KEY = "hefly_cart_v1";
 const WISHLIST_KEY = "hefly_wishlist_v1";
-const SYNCED_UID_KEY = "hefly_cart_synced_uid_v1";
 const STORE_EVENT = "hefly:storage-sync";
 
 function subscribeStorage(callback: () => void) {
@@ -150,22 +145,6 @@ function writeWishStorage(next: WishlistItem[]) {
   window.dispatchEvent(new Event(STORE_EVENT));
 }
 
-function mapServerCart(serverCart: CartResponseDto): LocalCartItem[] {
-  return serverCart.items.map((item) => ({
-    variantId: item.variantId,
-    productId: item.productId,
-    productName: item.productName,
-    productSlug: item.productSlug,
-    size: item.size,
-    colour: item.colour,
-    sku: item.sku,
-    unitPrice: item.unitPrice,
-    qty: item.qty,
-    stockQty: item.stockQty,
-    imageUrl: item.imageUrl,
-  }));
-}
-
 const CartContext = React.createContext<CartContextValue | null>(null);
 
 export function CartProvider({
@@ -175,8 +154,6 @@ export function CartProvider({
   children: React.ReactNode;
   publicSettings: PublicSettingsDto;
 }) {
-  const { user, loading: authLoading } = useAuth();
-
   const items = React.useSyncExternalStore(
     subscribeStorage,
     getCartSnapshot,
@@ -190,104 +167,6 @@ export function CartProvider({
 
   const [isCartOpen, setIsCartOpen] = React.useState(false);
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
-  const syncedUserIdRef = React.useRef<string | null>(null);
-
-  // Merge guest cart & wishlist ONCE per login session; subsequent page loads hydrate read-only
-  React.useEffect(() => {
-    if (authLoading) return;
-    const userId = user?.id ?? null;
-
-    if (!userId) {
-      let previouslySynced: string | null = null;
-      try {
-        previouslySynced = window.sessionStorage.getItem(SYNCED_UID_KEY);
-      } catch {
-        // Ignore storage errors
-      }
-      if (syncedUserIdRef.current !== null || previouslySynced !== null) {
-        syncedUserIdRef.current = null;
-        try {
-          window.sessionStorage.removeItem(SYNCED_UID_KEY);
-        } catch {
-          // Ignore storage errors
-        }
-        writeCartStorage([]);
-        writeWishStorage([]);
-      }
-      return;
-    }
-
-    if (syncedUserIdRef.current === userId) return;
-    syncedUserIdRef.current = userId;
-
-    let alreadyMergedSession = false;
-    try {
-      alreadyMergedSession =
-        window.sessionStorage.getItem(SYNCED_UID_KEY) === userId;
-      window.sessionStorage.setItem(SYNCED_UID_KEY, userId);
-    } catch {
-      // Ignore storage errors
-    }
-
-    let active = true;
-    const guestCart = getCartSnapshot();
-    const guestWish = getWishSnapshot();
-
-    (async () => {
-      try {
-        const mergedCart =
-          !alreadyMergedSession && guestCart.length > 0
-            ? await shopProxyFetch<CartResponseDto>("/cart/merge", {
-                method: "POST",
-                body: JSON.stringify({
-                  items: guestCart.map((i) => ({
-                    variantId: i.variantId,
-                    qty: i.qty,
-                  })),
-                }),
-              })
-            : await shopProxyFetch<CartResponseDto>("/cart");
-        if (active && mergedCart?.items) {
-          writeCartStorage(mapServerCart(mergedCart));
-        }
-      } catch {
-        // Keep local cart fallback if backend sync fails
-      }
-
-      try {
-        if (!alreadyMergedSession && guestWish.length > 0) {
-          for (const w of guestWish) {
-            await shopProxyFetch("/account/wishlist", {
-              method: "POST",
-              body: JSON.stringify({ productId: w.id }),
-            }).catch(() => null);
-          }
-        }
-        const serverWish = await shopProxyFetch<WishlistItem[]>(
-          "/account/wishlist",
-        );
-        if (active && Array.isArray(serverWish)) {
-          writeWishStorage(serverWish);
-        }
-      } catch {
-        // Keep local wishlist fallback if backend sync fails
-      }
-    })();
-
-    return () => {
-      active = false;
-    };
-  }, [authLoading, user?.id]);
-
-  const hydrateServerCart = React.useCallback(
-    (serverCart: CartResponseDto, opts?: { openDrawer?: boolean }) => {
-      writeCartStorage(mapServerCart(serverCart));
-      if (opts?.openDrawer) {
-        setIsCartOpen(true);
-      }
-    },
-    [],
-  );
 
   const addItem = React.useCallback(
     (incoming: LocalCartItem, opts?: { openDrawer?: boolean }) => {
@@ -320,118 +199,46 @@ export function CartProvider({
       if (opts?.openDrawer !== false) {
         setIsCartOpen(true);
       }
-
-      if (user) {
-        shopProxyFetch<CartResponseDto>("/cart/items", {
-          method: "POST",
-          body: JSON.stringify({
-            variantId: incoming.variantId,
-            qty: incoming.qty,
-          }),
-        })
-          .then((serverCart) => {
-            if (serverCart?.items) writeCartStorage(mapServerCart(serverCart));
-          })
-          .catch(() => null);
-      }
     },
-    [user],
+    [],
   );
 
-  const updateQty = React.useCallback(
-    (variantId: string, qty: number) => {
-      const prev = getCartSnapshot();
-      const target = prev.find((i) => i.variantId === variantId);
-      const clamped = target
-        ? Math.min(Math.max(0, qty), Math.max(1, target.stockQty))
-        : 0;
-      const next = prev
-        .map((item) => {
-          if (item.variantId !== variantId) return item;
-          return clamped <= 0 ? null : { ...item, qty: clamped };
-        })
-        .filter((x): x is LocalCartItem => x !== null);
-      writeCartStorage(next);
+  const updateQty = React.useCallback((variantId: string, qty: number) => {
+    const prev = getCartSnapshot();
+    const target = prev.find((i) => i.variantId === variantId);
+    const clamped = target
+      ? Math.min(Math.max(0, qty), Math.max(1, target.stockQty))
+      : 0;
+    const next = prev
+      .map((item) => {
+        if (item.variantId !== variantId) return item;
+        return clamped <= 0 ? null : { ...item, qty: clamped };
+      })
+      .filter((x): x is LocalCartItem => x !== null);
+    writeCartStorage(next);
+  }, []);
 
-      if (user) {
-        const req =
-          clamped <= 0
-            ? shopProxyFetch<CartResponseDto>(`/cart/items/${variantId}`, {
-                method: "DELETE",
-              })
-            : shopProxyFetch<CartResponseDto>(`/cart/items/${variantId}`, {
-                method: "PATCH",
-                body: JSON.stringify({ qty: clamped }),
-              });
-        req
-          .then((serverCart) => {
-            if (serverCart?.items) writeCartStorage(mapServerCart(serverCart));
-          })
-          .catch(() => null);
-      }
-    },
-    [user],
-  );
-
-  const removeItem = React.useCallback(
-    (variantId: string) => {
-      const prev = getCartSnapshot();
-      writeCartStorage(prev.filter((item) => item.variantId !== variantId));
-      toast.success("Removed from cart");
-
-      if (user) {
-        shopProxyFetch<CartResponseDto>(`/cart/items/${variantId}`, {
-          method: "DELETE",
-        })
-          .then((serverCart) => {
-            if (serverCart?.items) writeCartStorage(mapServerCart(serverCart));
-          })
-          .catch(() => null);
-      }
-    },
-    [user],
-  );
+  const removeItem = React.useCallback((variantId: string) => {
+    const prev = getCartSnapshot();
+    writeCartStorage(prev.filter((item) => item.variantId !== variantId));
+    toast.success("Removed from cart");
+  }, []);
 
   const clearCart = React.useCallback(() => {
     writeCartStorage([]);
-    if (user) {
-      shopProxyFetch("/cart", { method: "DELETE" }).catch(() => null);
-    }
-  }, [user]);
+  }, []);
 
-  const toggleWishlist = React.useCallback(
-    (product: WishlistItem) => {
-      const prev = getWishSnapshot();
-      const exists = prev.some((p) => p.id === product.id);
-      if (exists) {
-        writeWishStorage(prev.filter((p) => p.id !== product.id));
-        toast.success("Removed from wishlist");
-        if (user) {
-          shopProxyFetch<WishlistItem[]>(`/account/wishlist/${product.id}`, {
-            method: "DELETE",
-          })
-            .then((list) => {
-              if (Array.isArray(list)) writeWishStorage(list);
-            })
-            .catch(() => null);
-        }
-      } else {
-        writeWishStorage([product, ...prev]);
-        toast.success("Saved to wishlist");
-        if (user) {
-          shopProxyFetch<WishlistItem[]>("/account/wishlist", {
-            method: "POST",
-            body: JSON.stringify({ productId: product.id }),
-          })
-            .then((list) => {
-              if (Array.isArray(list)) writeWishStorage(list);
-            })
-            .catch(() => null);
-        }
-      }
-    },
-    [user],
-  );
+  const toggleWishlist = React.useCallback((product: WishlistItem) => {
+    const prev = getWishSnapshot();
+    const exists = prev.some((p) => p.id === product.id);
+    if (exists) {
+      writeWishStorage(prev.filter((p) => p.id !== product.id));
+      toast.success("Removed from wishlist");
+    } else {
+      writeWishStorage([product, ...prev]);
+      toast.success("Saved to wishlist");
+    }
+  }, []);
 
   const isWishlisted = React.useCallback(
     (productId: string) => wishlist.some((p) => p.id === productId),
@@ -464,7 +271,6 @@ export function CartProvider({
       updateQty,
       removeItem,
       clearCart,
-      hydrateServerCart,
       toggleWishlist,
       isWishlisted,
     }),
@@ -479,7 +285,6 @@ export function CartProvider({
       updateQty,
       removeItem,
       clearCart,
-      hydrateServerCart,
       toggleWishlist,
       isWishlisted,
     ],
@@ -633,9 +438,9 @@ export function CartProvider({
                 </Button>
                 <Button
                   onClick={() => setIsCartOpen(false)}
-                  render={<Link href={user ? "/checkout" : "/login?next=/checkout"} />}
+                  render={<Link href="/checkout" />}
                 >
-                  {user ? "Checkout" : "Sign In & Checkout"}
+                  Checkout
                 </Button>
               </div>
             </SheetFooter>
