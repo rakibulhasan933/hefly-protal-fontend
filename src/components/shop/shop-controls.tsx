@@ -268,7 +268,9 @@ export function ShopSidebar({
         {count > 0 && (
           <button
             type="button"
-            onClick={() => startTransition(() => router.push("/shop"))}
+            onClick={() =>
+              startTransition(() => router.push("/shop", { scroll: false }))
+            }
             disabled={isPending}
             className="min-h-11 text-xs font-bold underline underline-offset-4 disabled:opacity-50"
           >
@@ -282,7 +284,11 @@ export function ShopSidebar({
           categories={categories}
           disabled={isPending}
           onUpdate={(patch) =>
-            startTransition(() => router.push(buildShopHref({ ...state, ...patch })))
+            startTransition(() =>
+              router.push(buildShopHref({ ...state, ...patch }), {
+                scroll: false,
+              }),
+            )
           }
         />
       </div>
@@ -292,12 +298,12 @@ export function ShopSidebar({
 
 export function ShopToolbar({
   state,
-  total,
   categories,
+  totalSlot,
 }: {
   state: ShopFilterState;
-  total: number;
   categories: CategoryPublicDto[];
+  totalSlot: React.ReactNode;
 }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -305,12 +311,14 @@ export function ShopToolbar({
 
   const update = (patch: Partial<ShopFilterState>) => {
     setMobileOpen(false);
-    startTransition(() => router.push(buildShopHref({ ...state, ...patch })));
+    startTransition(() =>
+      router.push(buildShopHref({ ...state, ...patch }), { scroll: false }),
+    );
   };
 
   const clear = () => {
     setMobileOpen(false);
-    startTransition(() => router.push("/shop"));
+    startTransition(() => router.push("/shop", { scroll: false }));
   };
 
   const categoryName =
@@ -355,9 +363,7 @@ export function ShopToolbar({
             </SheetContent>
           </Sheet>
 
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {total} product{total === 1 ? "" : "s"}
-          </p>
+          {totalSlot}
         </div>
 
         <Select

@@ -46,6 +46,8 @@ export function getServerApiBaseUrl(): string {
   return raw.replace(/\/+$/, "");
 }
 
+export const SHOP_REVALIDATE_SECONDS = 600;
+
 export const DEFAULT_PUBLIC_SETTINGS: PublicSettingsDto = {
   deliveryCharges: {
     insideDhakaPaisa: 6000,
@@ -142,8 +144,8 @@ export async function fetchPublicSettings(options?: {
   revalidate?: number | false;
 }): Promise<PublicSettingsDto> {
   const data = await serverFetchJson<PublicSettingsDto>("/settings/public", {
-    revalidate: options?.revalidate ?? 60,
-    // This is a public settings endpoint, so we can cache it for 60 seconds.
+    revalidate: options?.revalidate ?? SHOP_REVALIDATE_SECONDS,
+    // This is a public settings endpoint, so we can cache it for 10 minutes.
   });
   return data ?? DEFAULT_PUBLIC_SETTINGS;
 }
@@ -157,7 +159,7 @@ export async function fetchHomeContent(): Promise<HomeContentDto> {
 
 export async function fetchPublicCategories(): Promise<CategoryPublicDto[]> {
   const data = await serverFetchJson<CategoryPublicDto[]>("/categories", {
-    revalidate: 60,
+    revalidate: SHOP_REVALIDATE_SECONDS,
   });
   return data ?? [];
 }
@@ -195,7 +197,7 @@ export async function fetchPublicProducts(
 
   const data = await serverFetchJson<PaginatedProductsResponseDto>(
     `/products?${sp.toString()}`,
-    { revalidate: false },
+    { revalidate: SHOP_REVALIDATE_SECONDS },
   );
   if (!data) {
     return {
