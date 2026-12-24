@@ -55,7 +55,7 @@ export function Footer({
   })();
 
   return (
-    <footer className="mt-12 border-t border-black/15 bg-[#cde3fe] pb-20 text-black md:pb-16">
+    <footer className="no-print site-footer mt-12 border-t border-black/15 bg-[#cde3fe] pb-20 text-black md:pb-16">
       <div className="mx-auto max-w-[1320px] px-3 pt-10 sm:px-5">
         <div className="grid grid-cols-1 gap-7 md:grid-cols-12 md:items-start">
           {/* Block 1: Brand + Tagline + Intro + Socials */}

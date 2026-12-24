@@ -190,14 +190,28 @@
   body,
   main,
   #__next {
-    background: #ffffff !important;
+    background: #cde3fe !important;
     color: #0f172a !important;
     height: auto !important;
     overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
   }
-  .no-print {
+  html,
+  body {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    min-height: 100% !important;
+  }
+  body {
+    display: block !important;
+  }
+  main {
+    flex: none !important;
+  }
+  .no-print,
+  .site-footer,
+  body > footer {
     display: none !important;
   }
   .exec-table {

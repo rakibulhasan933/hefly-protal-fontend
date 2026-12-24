@@ -25,7 +25,7 @@ const cormorantGaramond = Cormorant_Garamond({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const publicSettings = await fetchPublicSettings({ revalidate: 10 });
+  const publicSettings = await fetchPublicSettings();
   const siteVerification =
     publicSettings.tracking?.googleSiteVerification?.trim() || undefined;
   const siteName =
@@ -68,7 +68,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const [publicSettings, categories] = await Promise.all([
-    fetchPublicSettings({ revalidate: 10 }),
+    fetchPublicSettings(),
     fetchPublicCategories(),
   ]);
 

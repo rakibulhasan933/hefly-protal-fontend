@@ -16,6 +16,12 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 604800,
   },
   reactCompiler: true,
+  experimental: {
+    staleTimes: {
+      dynamic: 60,
+      static: 600,
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {

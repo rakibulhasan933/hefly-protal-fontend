@@ -157,9 +157,9 @@ export function OrderReceiptPrintSheet({
   return (
     <section
       aria-label="Printable executive order receipt"
-      className="hidden print:block bg-white text-slate-900 p-[10mm_12mm]"
+      className="hidden print:block bg-[#cde3fe] text-slate-900 p-[8mm]"
     >
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-xl border border-[#1E3A5F]/20 bg-white shadow-[0_10px_30px_-12px_rgba(15,23,42,0.35)]">
         {/* Executive Navy 5pt Top Bar & Ice-Blue Accent Rule */}
         <div className="h-[5pt] w-full bg-[#1E3A5F]" />
         <div className="flex items-start justify-between gap-4 border-b-[3px] border-[#CDE3FE] bg-white px-6 py-4">
