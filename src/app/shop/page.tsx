@@ -3,10 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductCard } from "@/components/shop/product-card";
 import { ShopBrowser } from "@/components/shop/shop-browser";
-import {
-  ShopSidebar,
-  ShopToolbar,
-} from "@/components/shop/shop-controls";
+import { ShopSidebar, ShopToolbar } from "@/components/shop/shop-controls";
 import { Pagination } from "@/components/ui/pagination";
 import { InlineRetryBanner } from "@/components/ui/retry-banner";
 import {
@@ -59,7 +56,7 @@ function ShopGridSkeleton() {
           key={idx}
           className="overflow-hidden rounded-2xl border border-black/15 bg-white shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)]"
         >
-          <div className="aspect-[4/5] w-full animate-pulse bg-neutral-100" />
+          <div className="aspect-4/5 w-full animate-pulse bg-neutral-100" />
           <div className="space-y-2 p-3">
             <div className="h-4 w-4/5 animate-pulse rounded bg-neutral-100" />
             <div className="h-5 w-1/3 animate-pulse rounded bg-neutral-100" />
@@ -108,11 +105,7 @@ async function ShopResults({
     <>
       <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-5 sm:gap-y-8 md:grid-cols-3">
         {items.map((product, idx) => (
-          <ProductCard
-            key={product.id}
-            product={product}
-            priority={idx < 2}
-          />
+          <ProductCard key={product.id} product={product} priority={idx < 2} />
         ))}
       </div>
 
