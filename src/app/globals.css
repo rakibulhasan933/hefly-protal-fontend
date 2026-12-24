@@ -6,9 +6,13 @@
   --color-blue-150: #cde3fe;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans:
+    var(--font-archivo), var(--font-bengali), ui-sans-serif, system-ui,
+    sans-serif;
   --font-brand: var(--font-brand);
-  --font-heading: var(--font-sans);
+  --font-heading:
+    var(--font-archivo), var(--font-bengali), ui-sans-serif, system-ui,
+    sans-serif;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -190,7 +194,7 @@
   body,
   main,
   #__next {
-    background: #cde3fe !important;
+    background: #ffffff !important;
     color: #0f172a !important;
     height: auto !important;
     overflow: visible !important;
@@ -203,21 +207,40 @@
     print-color-adjust: exact !important;
     min-height: 100% !important;
   }
+  /* Receipt pages keep the designed blue canvas (including overflow pages). */
+  html:has(.receipt-sheet),
+  body:has(.receipt-sheet) {
+    background: #cde3fe !important;
+  }
   body {
     display: block !important;
   }
   main {
     flex: none !important;
   }
+  /* Regular pages print on white with a safe printer margin; the receipt
+     sheet paints its own blue frame edge to edge. */
+  main:not(:has(.receipt-sheet)) {
+    padding: 10mm 12mm !important;
+  }
   .no-print,
   .site-footer,
   body > footer {
     display: none !important;
   }
+  /* Keep cards, images and table rows from splitting across pages. */
+  article,
+  figure,
+  img,
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
   .receipt-sheet {
+    background-color: #cde3fe !important;
     font-family:
-      var(--font-sans), "Noto Sans Bengali", "Nirmala UI", "Kalpurush",
-      "SolaimanLipi", "Bangla Sangam MN", sans-serif;
+      var(--font-archivo), var(--font-bengali), ui-sans-serif, system-ui,
+      sans-serif;
   }
   .exec-table {
     width: 100%;

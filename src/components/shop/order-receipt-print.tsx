@@ -636,19 +636,17 @@ export function OrderReceiptPrintSheet({
           </div>
         </div>
 
-        {/* Space for the repeating running footer */}
-        <div aria-hidden="true" className="h-[14mm] shrink-0" />
+        {/* Footer band: kept in normal flow so multi-page receipts never
+            collide with a fixed band repeating over the page content. */}
+        <footer className="exec-avoid-break mt-4 flex h-[9mm] shrink-0 items-center justify-between border-t border-[#D6E4F5] px-6 text-[7pt] font-semibold text-[#5B7CA3]">
+          <span className="truncate">
+            {brandName} · {siteHost} · {contact.hotline}
+          </span>
+          <span className="shrink-0 tabular-nums">
+            Order {receipt.orderNumber} · Official Receipt
+          </span>
+        </footer>
       </div>
-
-      {/* Running footer: repeats on every printed page */}
-      <footer className="exec-running-footer fixed right-[6mm] bottom-[5mm] left-[6mm] flex h-[9mm] items-center justify-between border-t border-[#D6E4F5] bg-white px-6 text-[7pt] font-semibold text-[#5B7CA3]">
-        <span className="truncate">
-          {brandName} · {siteHost} · {contact.hotline}
-        </span>
-        <span className="shrink-0 tabular-nums">
-          Order {receipt.orderNumber} · Official Receipt
-        </span>
-      </footer>
     </section>
   );
 }

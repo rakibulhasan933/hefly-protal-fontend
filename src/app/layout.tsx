@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { Archivo, Cormorant_Garamond } from "next/font/google";
+import {
+  Archivo,
+  Cormorant_Garamond,
+  Noto_Sans_Bengali,
+} from "next/font/google";
 import { Footer } from "@/components/layout/footer";
 import { AiAssistantLoader } from "@/components/layout/ai-assistant-loader";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
@@ -11,7 +15,7 @@ import { fetchPublicCategories, fetchPublicSettings } from "@/lib/api";
 import "./globals.css";
 
 const archivo = Archivo({
-  variable: "--font-sans",
+  variable: "--font-archivo",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
   display: "swap",
@@ -21,6 +25,14 @@ const cormorantGaramond = Cormorant_Garamond({
   variable: "--font-brand",
   subsets: ["latin"],
   weight: ["600", "700"],
+  display: "swap",
+});
+
+// Archivo (and most Latin fonts) have no Bengali Taka sign (৳). Loading the
+// Bengali subset guarantees prices render everywhere, including print/PDF.
+const notoSansBengali = Noto_Sans_Bengali({
+  variable: "--font-bengali",
+  subsets: ["bengali"],
   display: "swap",
 });
 
@@ -78,7 +90,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${archivo.variable} ${cormorantGaramond.variable} h-full antialiased`}
+      className={`${archivo.variable} ${cormorantGaramond.variable} ${notoSansBengali.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#cde3fe] text-black font-sans">
         <AppProviders publicSettings={publicSettings}>

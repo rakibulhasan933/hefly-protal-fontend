@@ -49,7 +49,7 @@ export function ProductCard({
   return (
     <article
       onPointerEnter={handleDesktopHoverPrefetch}
-      className="group flex flex-col rounded-2xl border border-black/15 bg-white p-2 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white transition-all duration-300 hover:-translate-y-0.5 hover:border-black hover:shadow-[0_16px_34px_-12px_rgba(0,0,0,0.18)]"
+      className="group flex break-inside-avoid flex-col rounded-2xl border border-black/15 bg-white p-2 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white transition-all duration-300 hover:-translate-y-0.5 hover:border-black hover:shadow-[0_16px_34px_-12px_rgba(0,0,0,0.18)]"
     >
       <div className="relative aspect-4/5 w-full overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
         <Link

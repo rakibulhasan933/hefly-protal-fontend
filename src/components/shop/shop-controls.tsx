@@ -23,6 +23,7 @@ import {
   type CategoryPublicDto,
   type ShopSortOption,
 } from "@/lib/contracts";
+import { buildShopHref, type ShopFilterState } from "@/lib/shop-filters";
 import { cn } from "@/lib/utils";
 
 const SIZES = ["S", "M", "L", "XL", "XXL"] as const;
@@ -42,35 +43,12 @@ const SORT_LABELS: Record<ShopSortOption, string> = {
   biggest_discount: "Biggest Discount",
 };
 
-export interface ShopFilterState {
-  q: string;
-  category: string;
-  size: string;
-  colour: string;
-  inStock: boolean;
-  sort: ShopSortOption;
-  page: number;
-}
-
 type FilterProps = {
   state: ShopFilterState;
   categories: CategoryPublicDto[];
   onUpdate: (patch: Partial<ShopFilterState>) => void;
   disabled?: boolean;
 };
-
-function buildShopHref(state: Partial<ShopFilterState>): string {
-  const sp = new URLSearchParams();
-  if (state.q?.trim()) sp.set("q", state.q.trim());
-  if (state.category) sp.set("category", state.category);
-  if (state.size) sp.set("size", state.size);
-  if (state.colour) sp.set("colour", state.colour);
-  if (state.inStock) sp.set("inStock", "true");
-  if (state.sort && state.sort !== "newest") sp.set("sort", state.sort);
-  if (state.page && state.page > 1) sp.set("page", String(state.page));
-  const qs = sp.toString();
-  return qs ? `/shop?${qs}` : "/shop";
-}
 
 function Group({
   title,
@@ -241,12 +219,17 @@ function FilterGroups({ state, categories, onUpdate, disabled = false }: FilterP
 export function ShopSidebar({
   state,
   categories,
+  onUpdate,
+  onReset,
 }: {
   state: ShopFilterState;
   categories: CategoryPublicDto[];
+  onUpdate?: (patch: Partial<ShopFilterState>) => void;
+  onReset?: () => void;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
+  const busy = !onUpdate && isPending;
   const count = [
     state.q,
     state.category,
@@ -254,6 +237,24 @@ export function ShopSidebar({
     state.colour,
     state.inStock,
   ].filter(Boolean).length;
+
+  const update = (patch: Partial<ShopFilterState>) => {
+    if (onUpdate) {
+      onUpdate(patch);
+      return;
+    }
+    startTransition(() =>
+      router.push(buildShopHref({ ...state, ...patch }), { scroll: false }),
+    );
+  };
+
+  const reset = () => {
+    if (onReset) {
+      onReset();
+      return;
+    }
+    startTransition(() => router.push("/shop", { scroll: false }));
+  };
 
   return (
     <aside
@@ -268,10 +269,8 @@ export function ShopSidebar({
         {count > 0 && (
           <button
             type="button"
-            onClick={() =>
-              startTransition(() => router.push("/shop", { scroll: false }))
-            }
-            disabled={isPending}
+            onClick={reset}
+            disabled={busy}
             className="min-h-11 text-xs font-bold underline underline-offset-4 disabled:opacity-50"
           >
             Reset
@@ -282,14 +281,8 @@ export function ShopSidebar({
         <FilterGroups
           state={state}
           categories={categories}
-          disabled={isPending}
-          onUpdate={(patch) =>
-            startTransition(() =>
-              router.push(buildShopHref({ ...state, ...patch }), {
-                scroll: false,
-              }),
-            )
-          }
+          disabled={busy}
+          onUpdate={update}
         />
       </div>
     </aside>
@@ -300,17 +293,26 @@ export function ShopToolbar({
   state,
   categories,
   totalSlot,
+  onUpdate,
+  onClear,
 }: {
   state: ShopFilterState;
   categories: CategoryPublicDto[];
   totalSlot: React.ReactNode;
+  onUpdate?: (patch: Partial<ShopFilterState>) => void;
+  onClear?: () => void;
 }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [isPending, startTransition] = React.useTransition();
+  const busy = !onUpdate && isPending;
 
   const update = (patch: Partial<ShopFilterState>) => {
     setMobileOpen(false);
+    if (onUpdate) {
+      onUpdate(patch);
+      return;
+    }
     startTransition(() =>
       router.push(buildShopHref({ ...state, ...patch }), { scroll: false }),
     );
@@ -318,6 +320,10 @@ export function ShopToolbar({
 
   const clear = () => {
     setMobileOpen(false);
+    if (onClear) {
+      onClear();
+      return;
+    }
     startTransition(() => router.push("/shop", { scroll: false }));
   };
 
@@ -341,7 +347,7 @@ export function ShopToolbar({
               render={
                 <Button
                   variant="outline"
-                  className="min-h-11 rounded-xl border-black/20 bg-white lg:hidden"
+                  className="no-print min-h-11 rounded-xl border-black/20 bg-white lg:hidden"
                 >
                   <SlidersHorizontal className="size-4" />
                   <span>Filters{chips.length ? ` (${chips.length})` : ""}</span>
@@ -356,7 +362,7 @@ export function ShopToolbar({
                 <FilterGroups
                   state={state}
                   categories={categories}
-                  disabled={isPending}
+                  disabled={busy}
                   onUpdate={update}
                 />
               </div>
@@ -368,7 +374,7 @@ export function ShopToolbar({
 
         <Select
           value={state.sort}
-            disabled={isPending}
+          disabled={busy}
           onValueChange={(val) => {
             if (val && (SHOP_SORT_OPTIONS as readonly string[]).includes(val)) {
               update({ sort: val as ShopSortOption, page: 1 });
@@ -377,7 +383,7 @@ export function ShopToolbar({
         >
           <SelectTrigger
             aria-label="Sort products"
-            className="w-44 rounded-xl border-black/20 bg-white"
+            className="no-print w-44 rounded-xl border-black/20 bg-white"
           >
             <SelectValue>{SORT_LABELS[state.sort]}</SelectValue>
           </SelectTrigger>

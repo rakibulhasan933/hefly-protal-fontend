@@ -2,19 +2,24 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductCard } from "@/components/shop/product-card";
-import { Pagination } from "@/components/ui/pagination";
-import { InlineRetryBanner } from "@/components/ui/retry-banner";
+import { ShopBrowser } from "@/components/shop/shop-browser";
 import {
   ShopSidebar,
   ShopToolbar,
-  type ShopFilterState,
 } from "@/components/shop/shop-controls";
+import { Pagination } from "@/components/ui/pagination";
+import { InlineRetryBanner } from "@/components/ui/retry-banner";
 import {
   fetchPublicCategories,
   fetchPublicProducts,
-  sanitizeShopSort,
+  fetchShopCatalog,
 } from "@/lib/api";
 import type { PaginatedProductsResponseDto } from "@/lib/contracts";
+import {
+  SHOP_PAGE_SIZE,
+  readShopFilterState,
+  type ShopFilterState,
+} from "@/lib/shop-filters";
 
 export const metadata: Metadata = {
   title: "Shop Collection",
@@ -123,27 +128,42 @@ async function ShopResults({
   );
 }
 
+function readStateFromSearchParams(
+  sp: Record<string, string | string[] | undefined>,
+): ShopFilterState {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(sp)) {
+    const single = readParam(value);
+    if (single !== undefined) params.set(key, single);
+  }
+  return readShopFilterState(params);
+}
+
 export default async function ShopPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const sp = await searchParams;
-  const pageNum = Math.max(
-    1,
-    Number.parseInt(readParam(sp.page) || "1", 10) || 1,
-  );
+  const state = readStateFromSearchParams(await searchParams);
 
-  const state: ShopFilterState = {
-    q: readParam(sp.q)?.trim() || "",
-    category: readParam(sp.category)?.trim() || "",
-    size: readParam(sp.size)?.trim() || "",
-    colour: readParam(sp.colour)?.trim() || "",
-    inStock: readParam(sp.inStock) === "true",
-    sort: sanitizeShopSort(readParam(sp.sort)),
-    page: pageNum,
-  };
+  const [categories, catalog] = await Promise.all([
+    fetchPublicCategories(),
+    fetchShopCatalog(),
+  ]);
 
+  if (catalog.complete) {
+    return (
+      <div className="mx-auto max-w-330 px-3 pt-8 pb-14 sm:px-5 sm:pt-12">
+        <ShopBrowser
+          initialState={state}
+          categories={categories}
+          catalog={catalog}
+        />
+      </div>
+    );
+  }
+
+  // Catalogues too large to snapshot fall back to server-side filtering.
   const productsPromise = fetchPublicProducts({
     q: state.q || undefined,
     category: state.category || undefined,
@@ -152,9 +172,8 @@ export default async function ShopPage({
     inStock: state.inStock || undefined,
     sort: state.sort,
     page: state.page,
-    limit: 20,
+    limit: SHOP_PAGE_SIZE,
   });
-  const categories = await fetchPublicCategories();
 
   const activeCategory = categories.find((c) => c.slug === state.category);
   const title = state.q
