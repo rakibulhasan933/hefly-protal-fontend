@@ -16,6 +16,10 @@ export function ShopImage({
   fallbackText = "Hefly",
   fallbackClassName,
   className,
+  quality = 75,
+  priority,
+  loading,
+  fetchPriority,
   ...rest
 }: ShopImageProps) {
   const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
@@ -41,6 +45,11 @@ export function ShopImage({
     <Image
       src={src}
       alt={alt}
+      quality={quality}
+      preload={Boolean(priority)}
+      loading={priority ? "eager" : (loading ?? "lazy")}
+      fetchPriority={priority ? "high" : fetchPriority}
+      decoding="async"
       className={cn("object-cover object-top", className)}
       onError={() => {
         if (srcKey) setFailedSrc(srcKey);

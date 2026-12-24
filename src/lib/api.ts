@@ -79,6 +79,15 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettingsDto = {
   },
   turnstileEnabled: false,
   aiAssistantEnabled: true,
+  brand: {
+    siteName: "HeFly",
+    siteTagline: "Everyday Menswear Built Right.",
+    headerLogoUrl: null,
+    footerLogoUrl: null,
+    faviconUrl: null,
+    ogImageUrl: null,
+    announcementText: "",
+  },
   tracking: {
     gtmContainerId: "",
     metaPixelId: "",
@@ -128,9 +137,11 @@ async function serverFetchJson<T>(
   }
 }
 
-export async function fetchPublicSettings(): Promise<PublicSettingsDto> {
+export async function fetchPublicSettings(options?: {
+  revalidate?: number | false;
+}): Promise<PublicSettingsDto> {
   const data = await serverFetchJson<PublicSettingsDto>("/settings/public", {
-    revalidate: 60,
+    revalidate: options?.revalidate ?? 60,
     // This is a public settings endpoint, so we can cache it for 60 seconds.
   });
   return data ?? DEFAULT_PUBLIC_SETTINGS;

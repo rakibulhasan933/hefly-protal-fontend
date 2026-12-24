@@ -1,4 +1,4 @@
-import { ExternalLink, MapPin } from "lucide-react";
+import { ArrowUpRight, MapPin } from "lucide-react";
 import type { PublicSettingsDto } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
 
@@ -6,16 +6,26 @@ function getSafeGoogleMapsEmbedUrl(
   raw: string | null | undefined,
 ): string | null {
   if (!raw) return null;
-  const candidate = raw.trim();
+  let candidate = raw.trim();
   if (!candidate) return null;
+  if (/<iframe/i.test(candidate)) {
+    const match = candidate.match(/\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
+    if (!match) return null;
+    candidate = (match[1] || match[2] || "").trim();
+  }
   try {
     const parsed = new URL(candidate);
     if (parsed.protocol !== "https:") return null;
     const host = parsed.hostname.toLowerCase();
     const path = parsed.pathname.toLowerCase();
     const ok =
-      (host === "www.google.com" && path.startsWith("/maps/embed")) ||
-      (host === "maps.google.com" && path.startsWith("/maps"));
+      ((host === "www.google.com" || host === "google.com") &&
+        (path.startsWith("/maps/embed") ||
+          (path.startsWith("/maps") &&
+            parsed.searchParams.get("output") === "embed"))) ||
+      (host === "maps.google.com" &&
+        (path.startsWith("/maps") ||
+          parsed.searchParams.get("output") === "embed"));
     return ok ? parsed.toString() : null;
   } catch {
     return null;
@@ -24,85 +34,132 @@ function getSafeGoogleMapsEmbedUrl(
 
 function getSafeGoogleMapsDirectionsUrl(
   raw: string | null | undefined,
+  fallbackQuery: string,
 ): string | null {
-  if (!raw) return null;
-  const candidate = raw.trim();
-  if (!candidate) return null;
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol !== "https:") return null;
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === "www.google.com" ||
-      host === "maps.google.com" ||
-      host === "google.com" ||
-      host === "maps.app.goo.gl"
-    ) {
-      return parsed.toString();
+  const candidate = raw?.trim();
+  if (candidate) {
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === "https:") {
+        const host = parsed.hostname.toLowerCase();
+        if (
+          host === "www.google.com" ||
+          host === "maps.google.com" ||
+          host === "google.com" ||
+          host === "maps.app.goo.gl"
+        ) {
+          return parsed.toString();
+        }
+      }
+    } catch {
+      // Fall back to safe search link below
     }
-    return null;
-  } catch {
-    return null;
   }
+  const query = fallbackQuery.trim();
+  if (!query) return null;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
 export function StoreLocationMap({
   contact,
-  heightClass = "h-[180px] sm:h-[200px]",
+  heightClass = "h-[140px] sm:h-[155px]",
   className,
+  fallbackCard = false,
 }: {
   contact: PublicSettingsDto["shopContact"];
   heightClass?: string;
   className?: string;
+  fallbackCard?: boolean;
 }) {
-  if (!contact.mapEnabled) return null;
-
-  const safeEmbedUrl = getSafeGoogleMapsEmbedUrl(contact.mapEmbedUrl);
-  if (!safeEmbedUrl) return null;
-
-  const safeDirectionsUrl = getSafeGoogleMapsDirectionsUrl(
-    contact.mapDirectionsUrl,
-  );
-  const mapTitle = contact.mapTitle?.trim() || "Visit HeFly";
+  const safeEmbedUrl = contact.mapEnabled
+    ? getSafeGoogleMapsEmbedUrl(contact.mapEmbedUrl)
+    : null;
+  const mapTitle = contact.mapTitle?.trim() || "VISIT HEFLY";
   const addressLabel =
     contact.mapAddressLabel?.trim() || contact.address?.trim() || "";
+  const safeDirectionsUrl = getSafeGoogleMapsDirectionsUrl(
+    contact.mapDirectionsUrl,
+    addressLabel || contact.brandName || "HeFly Bangladesh",
+  );
+  const hours = contact.businessHours?.trim() || "";
 
-  return (
-    <div
-      className={cn(
-        "rounded-none border border-neutral-300 bg-white overflow-hidden",
-        className,
-      )}
-    >
-      <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-3 py-2">
-        <div className="min-w-0 flex items-center gap-2">
-          <MapPin className="size-3.5 shrink-0 text-black" strokeWidth={1.9} />
-          <div className="min-w-0">
-            <p className="truncate text-[11px] font-extrabold uppercase tracking-wider text-foreground">
+  if (!safeEmbedUrl) {
+    if (!fallbackCard) return null;
+    return (
+      <div
+        className={cn(
+          "rounded-2xl border border-black/15 bg-white p-4 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)]",
+          className,
+        )}
+      >
+        <div className="flex items-start gap-3">
+          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+            <MapPin className="size-4" strokeWidth={2} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-black">
               {mapTitle}
             </p>
             {addressLabel && (
-              <p className="truncate text-[11px] text-muted-foreground">
+              <p className="mt-0.5 text-xs leading-relaxed text-neutral-600">
                 {addressLabel}
               </p>
             )}
           </div>
         </div>
-
-        {safeDirectionsUrl && (
-          <a
-            href={safeDirectionsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 rounded-none border border-neutral-300 bg-white px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-foreground hover:border-black hover:bg-black hover:text-white transition-colors"
-          >
-            <span>Open in Google Maps</span>
-            <ExternalLink className="size-3" strokeWidth={1.9} />
-          </a>
+        {(safeDirectionsUrl || hours) && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-2.5 text-xs">
+            {safeDirectionsUrl ? (
+              <a
+                href={safeDirectionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-bold text-black hover:underline"
+              >
+                <span>Open in Google Maps</span>
+                <ArrowUpRight className="size-3.5" strokeWidth={2.2} />
+              </a>
+            ) : (
+              <span />
+            )}
+            {hours && (
+              <span className="text-[11px] font-medium text-neutral-500">
+                {hours}
+              </span>
+            )}
+          </div>
         )}
       </div>
+    );
+  }
 
-      <div className={cn("w-full bg-neutral-100", heightClass)}>
+  return (
+    <div
+      className={cn(
+        "rounded-2xl border border-black/15 bg-white p-4 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)]",
+        className,
+      )}
+    >
+      <div className="flex items-center gap-3">
+        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+          <MapPin className="size-4" strokeWidth={2} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-extrabold uppercase tracking-wider text-black">
+            {mapTitle}
+          </p>
+          {addressLabel && (
+            <p className="truncate text-xs text-neutral-600">{addressLabel}</p>
+          )}
+        </div>
+      </div>
+
+      <div
+        className={cn(
+          "mt-3 w-full overflow-hidden rounded-xl border border-black/10 bg-neutral-100",
+          heightClass,
+        )}
+      >
         <iframe
           src={safeEmbedUrl}
           loading="lazy"
@@ -112,6 +169,29 @@ export function StoreLocationMap({
           allowFullScreen
         />
       </div>
+
+      {(safeDirectionsUrl || hours) && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          {safeDirectionsUrl ? (
+            <a
+              href={safeDirectionsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-bold text-black hover:underline"
+            >
+              <span>Open in Google Maps</span>
+              <ArrowUpRight className="size-3.5" strokeWidth={2.2} />
+            </a>
+          ) : (
+            <span />
+          )}
+          {hours && (
+            <span className="text-[11px] font-medium text-neutral-500">
+              {hours}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -34,7 +34,9 @@ export async function generateMetadata({
     openGraph: {
       title: product.seoTitle || product.name,
       description: product.seoDescription || product.description || undefined,
-      images: product.images[0]?.url ? [{ url: product.images[0].url }] : undefined,
+      images: product.images[0]?.url
+        ? [{ url: product.images[0].url }]
+        : undefined,
     },
   };
 }
@@ -50,10 +52,7 @@ async function ProductRecommendationsSection({
 }) {
   const [aiRecs, relatedData] = await Promise.all([
     fetchAiRecommendations(productSlug, 4),
-    fetchPublicProducts({
-      category: categorySlug,
-      limit: 5,
-    }),
+    fetchPublicProducts({ category: categorySlug, limit: 5 }),
   ]);
 
   const related = relatedData.items
@@ -63,7 +62,7 @@ async function ProductRecommendationsSection({
 
   return (
     <RecommendedProducts
-      title="Recommended For You"
+      title="You may also like"
       productSlug={productSlug}
       initialItems={recommendedItems}
       limit={4}
@@ -112,74 +111,80 @@ export default async function ProductPage({
       : {}),
   };
 
+  const crumbs = [
+    { label: "Home", href: "/" },
+    { label: "Shop", href: "/shop" },
+    ...(product.category
+      ? [
+          {
+            label: product.category.name,
+            href: `/shop?category=${encodeURIComponent(product.category.slug)}`,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <ViewTransition enter="vt-fade-in" default="none">
-      <div className="mx-auto max-w-[1320px] px-3 py-6 sm:px-5 sm:py-8 space-y-12">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
-      />
+      <div className="mx-auto max-w-[1320px] space-y-16 px-3 pt-4 pb-16 sm:px-5 sm:pt-6">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
 
-      {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="text-xs text-muted-foreground">
-        <ol className="flex flex-wrap items-center gap-2">
-          <li>
-            <Link href="/" className="hover:underline">
-              Home
-            </Link>
-          </li>
-          <li>/</li>
-          <li>
-            <Link href="/shop" className="hover:underline">
-              Shop
-            </Link>
-          </li>
-          {product.category && (
-            <>
-              <li>/</li>
-              <li>
-                <Link
-                  href={`/shop?category=${encodeURIComponent(product.category.slug)}`}
-                  className="hover:underline"
-                >
-                  {product.category.name}
-                </Link>
+        <div className="space-y-5">
+          <nav
+            aria-label="Breadcrumb"
+            className="text-xs text-muted-foreground"
+          >
+            <ol className="flex flex-wrap items-center gap-2">
+              {crumbs.map((c) => (
+                <li key={c.href} className="flex items-center gap-2">
+                  <Link
+                    href={c.href}
+                    prefetch={false}
+                    className="hover:text-foreground hover:underline"
+                  >
+                    {c.label}
+                  </Link>
+                  <span aria-hidden="true">/</span>
+                </li>
+              ))}
+              <li aria-current="page" className="font-semibold text-foreground">
+                {product.name}
               </li>
-            </>
-          )}
-          <li>/</li>
-          <li className="font-semibold text-foreground">{product.name}</li>
-        </ol>
-      </nav>
+            </ol>
+          </nav>
 
-      <ProductDetailClient
-        product={product}
-        initialReviews={reviews}
-        publicSettings={publicSettings}
-      />
+          <ProductDetailClient
+            key={product.id}
+            product={product}
+            initialReviews={reviews}
+            publicSettings={publicSettings}
+          />
+        </div>
 
-      <Suspense
-        fallback={
-          <div className="space-y-4">
-            <div className="h-7 w-48 animate-pulse bg-white" />
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Suspense
+          fallback={
+            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="aspect-[4/5] animate-pulse border border-border bg-white"
+                  className="aspect-[4/5] animate-pulse rounded-xl bg-black/10"
                 />
               ))}
             </div>
-          </div>
-        }
-      >
-        <ProductRecommendationsSection
-          productId={product.id}
-          productSlug={product.slug}
-          categorySlug={product.category?.slug}
-        />
-      </Suspense>
-    </div>
+          }
+        >
+          <ProductRecommendationsSection
+            productId={product.id}
+            productSlug={product.slug}
+            categorySlug={product.category?.slug}
+          />
+        </Suspense>
+      </div>
     </ViewTransition>
   );
 }

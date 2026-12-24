@@ -1,5 +1,7 @@
-import { MessageCircle } from "lucide-react";
-import { buildWhatsappHref } from "@/components/layout/social-links";
+import {
+  buildWhatsappHref,
+  WhatsappGlyph,
+} from "@/components/layout/social-links";
 
 export function WhatsappFab({
   whatsappNumber,
@@ -23,9 +25,9 @@ export function WhatsappFab({
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat on WhatsApp"
-      className="fixed right-4 bottom-20 z-30 inline-flex h-12 items-center gap-2 border border-primary bg-primary px-4 text-xs font-bold uppercase tracking-wider text-primary-foreground transition-colors hover:bg-primary/90 md:bottom-6"
+      className="no-print fixed right-4 bottom-20 z-30 inline-flex h-12 items-center gap-2 rounded-full border-[1.5px] border-black bg-black px-4 text-xs font-bold uppercase tracking-wider text-white shadow-lg transition-transform duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black md:bottom-6"
     >
-      <MessageCircle className="size-4" strokeWidth={1.9} />
+      <WhatsappGlyph className="size-5 shrink-0" />
       <span className="hidden sm:inline">WhatsApp</span>
     </a>
   );

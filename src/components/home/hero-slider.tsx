@@ -10,16 +10,18 @@ import {
   Pause,
   Play,
 } from "lucide-react";
+import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { ShopImage } from "@/components/shop/shop-image";
 import { formatBrandWordmark } from "@/lib/api";
 import { formatBdtPaisa, type HomeContentDto } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
 
 const DELAY_MS = 5000;
-const BRAND =
-  "font-brand block font-bold leading-[0.95] tracking-[0.01em] text-[clamp(4rem,17vw,11rem)] select-none";
+const WRAP = "mx-auto w-full max-w-[1320px] px-3 pt-3 sm:px-5";
+const HERO_SIZES =
+  "(max-width: 767px) calc(100vw - 1.5rem), (min-width: 1320px) 1280px, calc(100vw - 2.5rem)";
 const CONTROL =
-  "inline-flex size-11 items-center justify-center border border-white/40 bg-black/30 text-white hover:bg-black/60";
+  "inline-flex size-11 items-center justify-center rounded-lg border border-white/40 bg-black/30 text-white hover:bg-black/60";
 
 export function HeroSlider({
   banners,
@@ -76,19 +78,27 @@ export function HeroSlider({
 
   if (count === 0) {
     return (
-      <section className="mx-auto max-w-[1320px] px-3 pt-4 sm:px-5">
-        <div className="flex min-h-[420px] flex-col justify-between gap-8 border border-border bg-white p-6 sm:min-h-[560px] sm:p-10">
-          <span className={cn(BRAND, "text-foreground")}>{displayBrand}</span>
+      <section className={WRAP}>
+        <div className="flex min-h-[420px] flex-col justify-between gap-8 rounded-2xl border border-black/15 bg-white p-6 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white sm:min-h-[540px] sm:p-10">
+          <div className="pt-2">
+            <BrandWordmark
+              name={displayBrand}
+              imageClassName="h-10 sm:h-14"
+              className="items-start"
+              subtitle="WEAR BETTER · LIVE BOLDER"
+            />
+          </div>
           <div>
-            <h1 className="max-w-xl text-3xl font-black tracking-tight uppercase sm:text-5xl">
+            <h1 className="max-w-xl text-3xl font-black tracking-tight uppercase text-black sm:text-5xl">
               Everyday Menswear Built Right.
             </h1>
             <Link
               href="/shop"
-              className="mt-5 inline-flex min-h-11 items-center gap-2 bg-primary px-6 text-xs font-bold uppercase tracking-wider text-primary-foreground hover:bg-primary/90"
+              prefetch={false}
+              className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border-[1.5px] border-black bg-black px-6 text-sm font-bold text-white transition-colors hover:bg-white hover:text-black"
             >
-              <span>Shop Collection</span>
-              <ArrowRight className="size-4" strokeWidth={1.9} />
+              Shop Collection
+              <ArrowRight className="size-4" />
             </Link>
           </div>
         </div>
@@ -102,7 +112,7 @@ export function HeroSlider({
     <section
       aria-roledescription="carousel"
       aria-label="Featured collections"
-      className="mt-2 w-full"
+      className={WRAP}
       onTouchStart={(e) => {
         touchStartX.current = e.touches[0]?.clientX ?? null;
       }}
@@ -121,11 +131,15 @@ export function HeroSlider({
           if (e.key === "ArrowRight") go(1);
           if (e.key === "ArrowLeft") go(-1);
         }}
-        className="relative h-[500px] w-full overflow-hidden bg-background sm:h-[600px] lg:h-[680px]"
+        className="relative isolate h-[380px] w-full overflow-hidden rounded-2xl bg-background sm:h-[520px] lg:h-[620px]"
       >
         {banners.map((banner, i) => {
           const isActive = i === current;
           const isPrev = i === slide.prev && !isActive;
+          const hasSeparateMobile = Boolean(
+            banner.mobileImageUrl &&
+              banner.mobileImageUrl !== banner.desktopImageUrl,
+          );
           return (
             <div
               key={banner.id}
@@ -145,22 +159,38 @@ export function HeroSlider({
                 !isActive && !isPrev && "pointer-events-none z-0 opacity-0",
               )}
             >
-              <ShopImage
-                src={banner.desktopImageUrl}
-                alt={banner.title}
-                fill
-                priority={i === 0}
-                sizes="100vw"
-                className="hidden object-cover object-center md:block"
-              />
-              <ShopImage
-                src={banner.mobileImageUrl || banner.desktopImageUrl}
-                alt={banner.title}
-                fill
-                priority={i === 0}
-                sizes="100vw"
-                className="block object-cover object-center md:hidden"
-              />
+              {hasSeparateMobile ? (
+                <>
+                  <ShopImage
+                    src={banner.desktopImageUrl}
+                    alt={banner.title}
+                    fill
+                    quality={i === 0 ? 85 : 75}
+                    priority={i === 0}
+                    sizes={HERO_SIZES}
+                    className="hidden object-cover object-center md:block"
+                  />
+                  <ShopImage
+                    src={banner.mobileImageUrl}
+                    alt={banner.title}
+                    fill
+                    quality={i === 0 ? 85 : 75}
+                    priority={i === 0}
+                    sizes={HERO_SIZES}
+                    className="block object-cover object-center md:hidden"
+                  />
+                </>
+              ) : (
+                <ShopImage
+                  src={banner.desktopImageUrl || banner.mobileImageUrl}
+                  alt={banner.title}
+                  fill
+                  quality={i === 0 ? 85 : 75}
+                  priority={i === 0}
+                  sizes={HERO_SIZES}
+                  className="object-cover object-center"
+                />
+              )}
               <div
                 aria-hidden="true"
                 className="absolute inset-0 bg-gradient-to-b from-transparent via-black/10 to-black/75"
@@ -169,7 +199,7 @@ export function HeroSlider({
           );
         })}
 
-        <div className="relative z-20 mx-auto flex h-full max-w-[1320px] flex-col justify-end p-5 text-white sm:p-8">
+        <div className="relative z-20 flex h-full flex-col justify-end p-4 text-white sm:p-8">
           <div
             key={current}
             className="max-w-xl animate-in fade-in slide-in-from-bottom-4 fill-mode-both delay-300 duration-600 motion-reduce:animate-none"
@@ -192,10 +222,11 @@ export function HeroSlider({
             ) : null}
             <Link
               href={active.linkUrl || "/shop"}
-              className="mt-4 inline-flex min-h-11 items-center gap-2 bg-white px-5 text-xs font-extrabold uppercase tracking-wider text-foreground hover:bg-background"
+              prefetch={false}
+              className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border-[1.5px] border-white bg-white px-5 text-sm font-extrabold text-black transition-colors hover:bg-black hover:text-white"
             >
-              <span>{active.ctaLabel || "Shop Now"}</span>
-              <ArrowRight className="size-4" strokeWidth={1.9} />
+              {active.ctaLabel || "Shop Now"}
+              <ArrowRight className="size-4" />
             </Link>
           </div>
 
@@ -210,7 +241,7 @@ export function HeroSlider({
                     aria-label={`Show slide ${i + 1}`}
                     className="py-3"
                   >
-                    <span className="block h-1 w-full overflow-hidden bg-white/35">
+                    <span className="block h-1 w-full overflow-hidden rounded-full bg-white/35">
                       {i === current && (
                         <span
                           key={`${current}-${paused}`}

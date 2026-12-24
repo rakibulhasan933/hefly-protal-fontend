@@ -1,30 +1,11 @@
 "use client";
 
-import * as React from "react";
+import { useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
-import { useCart } from "@/components/cart/cart-provider";
 import { ShopImage } from "@/components/shop/shop-image";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { shopProxyFetch } from "@/lib/api";
-import {
-  formatBdtPaisa,
-  type ProductCardDto,
-  type ProductCardVariantDto,
-  type ProductDetailDto,
-} from "@/lib/contracts";
-import { generateTrackingEventId, trackShopFunnelEvent } from "@/lib/tracking";
+import { formatBdtPaisa, type ProductCardDto } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
-
-const BUTTON =
-  "inline-flex min-h-11 w-full items-center justify-center gap-2 border border-black bg-black px-4 text-sm font-bold tracking-wide text-white transition-colors duration-300 hover:bg-white hover:text-black disabled:opacity-60 touch-manipulation";
 
 export function ProductCard({
   product,
@@ -34,300 +15,126 @@ export function ProductCard({
   priority?: boolean;
 }) {
   const router = useRouter();
-  const { addItem } = useCart();
+  const prefetchedRef = useRef(false);
+  const href = `/product/${product.slug}`;
 
-  const [variantModalOpen, setVariantModalOpen] = React.useState(false);
-  const [loadingVariants, setLoadingVariants] = React.useState(false);
-  const [variants, setVariants] = React.useState<ProductCardVariantDto[]>(
-    product.variants ?? [],
-  );
-  const [selectedVariantId, setSelectedVariantId] = React.useState<string>("");
-
-  const addAndGoCheckout = React.useCallback(
-    (chosen: ProductCardVariantDto) => {
-      const unitPrice = chosen.priceOverride ?? product.basePrice;
-      addItem(
-        {
-          variantId: chosen.id,
-          productId: product.id,
-          productName: product.name,
-          productSlug: product.slug,
-          size: chosen.size,
-          colour: chosen.colour,
-          sku: `${product.slug.slice(0, 10).toUpperCase()}-${chosen.size}`,
-          unitPrice,
-          qty: 1,
-          stockQty: chosen.stockQty,
-          imageUrl: product.primaryImageUrl,
-        },
-        { openDrawer: false },
-      );
-
-      trackShopFunnelEvent({
-        eventName: "AddToCart",
-        eventId: generateTrackingEventId("atc"),
-        valuePaisa: unitPrice,
-        contentIds: [product.id],
-        contentName: product.name,
-        numItems: 1,
-        items: [
-          {
-            item_id: product.id,
-            item_name: product.name,
-            price: Math.round(unitPrice / 100),
-            quantity: 1,
-          },
-        ],
-      });
-
-      setVariantModalOpen(false);
-      router.push("/checkout");
-    },
-    [addItem, product, router],
-  );
-
-  const handleOrderNowClick = async () => {
-    if (!product.inStock) {
-      router.push(`/product/${product.slug}`);
+  const handleDesktopHoverPrefetch = (
+    e: React.PointerEvent<HTMLElement>,
+  ) => {
+    if (prefetchedRef.current || e.pointerType !== "mouse") return;
+    if (
+      typeof window !== "undefined" &&
+      !window.matchMedia("(hover: hover) and (pointer: fine)").matches
+    ) {
       return;
     }
-
-    let list = variants;
-    if (list.length === 0) {
-      setLoadingVariants(true);
-      try {
-        const detail = await shopProxyFetch<ProductDetailDto>(
-          `/products/${encodeURIComponent(product.slug)}`,
-        );
-        list = detail.variants.map((v) => ({
-          id: v.id,
-          size: v.size,
-          colour: v.colour,
-          priceOverride: v.priceOverride,
-          stockQty: v.stockQty,
-        }));
-        setVariants(list);
-      } catch {
-        router.push(`/product/${product.slug}`);
-        return;
-      } finally {
-        setLoadingVariants(false);
-      }
-    }
-
-    const available = list.filter((v) => v.stockQty > 0);
-    if (available.length === 0) {
-      toast.error("This item is currently out of stock.");
-      return;
-    }
-
-    if (available.length === 1) {
-      addAndGoCheckout(available[0]);
-      return;
-    }
-
-    setSelectedVariantId(available[0].id);
-    setVariantModalOpen(true);
+    prefetchedRef.current = true;
+    router.prefetch(href);
   };
 
-  const selectedVariant =
-    variants.find((v) => v.id === selectedVariantId) ??
-    variants.find((v) => v.stockQty > 0) ??
-    variants[0];
-
-  const uniqueColours = React.useMemo(
-    () => Array.from(new Set(variants.map((v) => v.colour))),
-    [variants],
+  const totalStock = (product.variants ?? []).reduce(
+    (sum, v) => sum + Math.max(0, v.stockQty),
+    0,
   );
-
-  const activeColour = selectedVariant?.colour ?? uniqueColours[0] ?? "";
-  const variantsInColour = variants.filter((v) => v.colour === activeColour);
+  const hasVariants = (product.variants ?? []).length > 0;
+  const isSoldOut = !product.inStock || (hasVariants && totalStock <= 0);
+  const isLowStock = !isSoldOut && hasVariants && totalStock <= 5;
 
   return (
-    <>
-      <article className="group flex flex-col bg-white ring-1 ring-black/10 transition-shadow duration-500 hover:shadow-[0_20px_40px_-20px_rgba(0,0,0,0.35)] hover:ring-black/30">
-        <div className="relative aspect-[4/5] w-full overflow-hidden bg-neutral-100">
-          <Link
-            href={`/product/${product.slug}`}
-            prefetch={true}
-            className="relative block h-full w-full touch-manipulation"
-            aria-label={product.name}
-          >
+    <article
+      onPointerEnter={handleDesktopHoverPrefetch}
+      className="group flex flex-col rounded-2xl border border-black/15 bg-white p-2 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white transition-all duration-300 hover:-translate-y-0.5 hover:border-black hover:shadow-[0_16px_34px_-12px_rgba(0,0,0,0.18)]"
+    >
+      <div className="relative aspect-4/5 w-full overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
+        <Link
+          href={href}
+          prefetch={false}
+          className="relative block h-full w-full touch-manipulation"
+          aria-label={product.name}
+        >
+          <ShopImage
+            src={product.primaryImageUrl}
+            alt={product.primaryImageAlt || product.name}
+            fill
+            quality={75}
+            priority={priority}
+            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
+            className="object-cover object-top transition-transform duration-700 ease-out motion-safe:group-hover:scale-105"
+          />
+
+          {product.secondaryImageUrl && (
             <ShopImage
-              src={product.primaryImageUrl}
-              alt={product.primaryImageAlt || product.name}
+              src={product.secondaryImageUrl}
+              alt={`${product.name} alternate view`}
               fill
-              priority={priority}
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className="object-cover object-top transition-transform duration-700 ease-out motion-safe:group-hover:scale-105"
+              quality={75}
+              sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
+              className="hidden object-cover object-top opacity-0 transition-opacity duration-500 [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
             />
+          )}
+        </Link>
+
+        {product.discountPercent > 0 && (
+          <span className="pointer-events-none absolute top-1.5 left-1.5 z-10 rounded-full bg-red-700 px-2 py-0.5 text-[10px] font-bold text-white tabular-nums sm:top-2 sm:left-2 sm:px-2.5 sm:py-1 sm:text-[11px]">
+            -{product.discountPercent}%
+          </span>
+        )}
+
+        <span
+          className={cn(
+            "pointer-events-none absolute right-1.5 bottom-1.5 z-10 rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums backdrop-blur-xs sm:right-2 sm:bottom-2 sm:px-2 sm:text-[10px]",
+            isSoldOut
+              ? "border-rose-200 bg-rose-50/95 text-rose-700"
+              : isLowStock
+                ? "border-amber-200 bg-amber-50/95 text-amber-800"
+                : "border-black/10 bg-white/90 text-neutral-700",
+          )}
+        >
+          {isSoldOut
+            ? "Sold Out"
+            : isLowStock
+              ? `Low Stock: ${totalStock}`
+              : hasVariants
+                ? `${totalStock} in stock`
+                : "In stock"}
+        </span>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-3 px-1.5 pt-3 pb-1.5 sm:px-2 sm:pt-3.5 sm:pb-2">
+        <div className="flex-1">
+          <Link
+            href={href}
+            prefetch={false}
+            className="line-clamp-2 text-sm font-bold leading-snug text-black hover:underline sm:text-[15px]"
+          >
+            {product.name}
           </Link>
-
-          {product.discountPercent > 0 && (
-            <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 bg-red-700 px-2 py-1 text-xs font-bold text-white tabular-nums">
-              -{product.discountPercent}%
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 tabular-nums">
+            <span className="text-base font-black text-black sm:text-lg">
+              {formatBdtPaisa(product.basePrice)}
             </span>
-          )}
-
-          {!product.inStock && (
-            <span className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 bg-white px-2 py-1 text-xs font-bold text-black">
-              Sold Out
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-1 flex-col gap-3 p-3 text-center sm:p-4">
-          <div className="flex-1">
-            <Link
-              href={`/product/${product.slug}`}
-              prefetch={true}
-              className="line-clamp-2 text-sm font-semibold leading-snug text-neutral-900 hover:underline sm:text-[15px]"
-            >
-              {product.name}
-            </Link>
-            <div className="mt-2 flex flex-wrap items-baseline justify-center gap-x-2 tabular-nums">
-              <span className="text-base font-extrabold text-black sm:text-lg">
-                {formatBdtPaisa(product.basePrice)}
-              </span>
-              {product.compareAtPrice &&
-                product.compareAtPrice > product.basePrice && (
-                  <span className="text-xs text-neutral-500 line-through">
-                    {formatBdtPaisa(product.compareAtPrice)}
-                  </span>
-                )}
-            </div>
-          </div>
-
-          {product.inStock ? (
-            <button
-              type="button"
-              disabled={loadingVariants}
-              onClick={() => void handleOrderNowClick()}
-              className={BUTTON}
-            >
-              {loadingVariants && <Loader2 className="size-4 animate-spin" />}
-              Buy Now
-            </button>
-          ) : (
-            <Link
-              href={`/product/${product.slug}`}
-              prefetch={true}
-              className={cn(
-                BUTTON,
-                "bg-white text-black hover:bg-black hover:text-white",
-              )}
-            >
-              View Details
-            </Link>
-          )}
-        </div>
-      </article>
-
-      <Dialog open={variantModalOpen} onOpenChange={setVariantModalOpen}>
-        <DialogContent className="rounded-none border border-black bg-white sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold">
-              Select Size &amp; Variant
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="space-y-4">
-            <div className="flex items-center gap-3 border border-neutral-200 p-2.5">
-              <div className="relative h-16 w-14 shrink-0 overflow-hidden bg-neutral-100">
-                <ShopImage
-                  src={product.primaryImageUrl}
-                  alt={product.name}
-                  fill
-                  sizes="56px"
-                  className="object-cover object-top"
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-black">
-                  {product.name}
-                </p>
-                <p className="mt-1 text-sm font-extrabold tabular-nums">
-                  {formatBdtPaisa(
-                    selectedVariant?.priceOverride ?? product.basePrice,
-                  )}
-                </p>
-              </div>
-            </div>
-
-            {uniqueColours.length > 1 && (
-              <div>
-                <p className="text-sm font-bold">
-                  Colour:{" "}
-                  <span className="text-muted-foreground">{activeColour}</span>
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {uniqueColours.map((colour) => (
-                    <button
-                      key={colour}
-                      type="button"
-                      onClick={() => {
-                        const match =
-                          variants.find(
-                            (v) => v.colour === colour && v.stockQty > 0,
-                          ) ?? variants.find((v) => v.colour === colour);
-                        if (match) setSelectedVariantId(match.id);
-                      }}
-                      className={cn(
-                        "min-h-10 border px-3 text-xs font-bold uppercase",
-                        activeColour === colour
-                          ? "border-black bg-black text-white"
-                          : "border-neutral-300 bg-white text-black hover:border-black",
-                      )}
-                    >
-                      {colour}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div>
-              <p className="text-sm font-bold">
-                Size:{" "}
-                <span className="text-muted-foreground">
-                  {selectedVariant?.size || "-"}
+            {product.compareAtPrice &&
+              product.compareAtPrice > product.basePrice && (
+                <span className="text-xs text-neutral-500 line-through">
+                  {formatBdtPaisa(product.compareAtPrice)}
                 </span>
-              </p>
-              <div className="mt-2 grid grid-cols-4 gap-2">
-                {variantsInColour.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    disabled={v.stockQty <= 0}
-                    onClick={() => setSelectedVariantId(v.id)}
-                    className={cn(
-                      "min-h-11 border px-2 text-xs font-bold uppercase",
-                      v.id === selectedVariant?.id
-                        ? "border-black bg-black text-white"
-                        : "border-neutral-300 bg-white text-black hover:border-black",
-                      v.stockQty <= 0 &&
-                        "cursor-not-allowed opacity-40 line-through",
-                    )}
-                  >
-                    {v.size}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={!selectedVariant || selectedVariant.stockQty <= 0}
-              onClick={() => {
-                if (selectedVariant) addAndGoCheckout(selectedVariant);
-              }}
-              className={BUTTON}
-            >
-              Buy Now
-            </button>
+              )}
           </div>
-        </DialogContent>
-      </Dialog>
-    </>
+        </div>
+
+        <Link
+          href={href}
+          prefetch={false}
+          className={cn(
+            "inline-flex min-h-11 w-full items-center justify-center rounded-xl border-[1.5px] border-black px-4 text-xs font-extrabold uppercase tracking-wider transition-colors duration-200 touch-manipulation",
+            isSoldOut
+              ? "bg-white text-neutral-600 hover:bg-black hover:text-white"
+              : "bg-white text-black hover:bg-black hover:text-white",
+          )}
+        >
+          {isSoldOut ? "View Details" : "ORDER NOW"}
+        </Link>
+      </div>
+    </article>
   );
 }

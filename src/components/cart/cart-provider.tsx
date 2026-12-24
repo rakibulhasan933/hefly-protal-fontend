@@ -36,6 +36,7 @@ interface CartContextValue {
   items: LocalCartItem[];
   totalItems: number;
   subtotalPaisa: number;
+  publicSettings: PublicSettingsDto;
   isCartOpen: boolean;
   isSearchOpen: boolean;
   openCart: () => void;
@@ -192,6 +193,7 @@ export function CartProvider({
       items,
       totalItems,
       subtotalPaisa,
+      publicSettings,
       isCartOpen,
       isSearchOpen,
       openCart: () => setIsCartOpen(true),
@@ -207,6 +209,7 @@ export function CartProvider({
       items,
       totalItems,
       subtotalPaisa,
+      publicSettings,
       isCartOpen,
       isSearchOpen,
       addItem,
@@ -221,41 +224,43 @@ export function CartProvider({
       {children}
 
       <Sheet open={isCartOpen} onOpenChange={setIsCartOpen}>
-        <SheetContent side="right" className="w-full sm:max-w-md p-0">
-          <SheetHeader className="px-5 py-4 bg-background">
-            <SheetTitle className="flex items-center gap-2 uppercase tracking-wider text-sm font-bold">
+        <SheetContent side="right" className="w-full p-0 sm:max-w-md">
+          <SheetHeader className="border-b border-black/15 bg-[#cde3fe]/60 px-5 py-4">
+            <SheetTitle className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-black">
               <ShoppingBag className="size-4" strokeWidth={1.9} />
               Your Cart ({totalItems})
             </SheetTitle>
           </SheetHeader>
 
-          <div className="flex-1 overflow-y-auto px-5 py-4">
+          <div className="flex-1 overflow-y-auto bg-white px-5 py-4">
             {items.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-14 text-center gap-3">
+              <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
                 <ShoppingBag
-                  className="size-10 text-muted-foreground"
+                  className="size-10 text-neutral-400"
                   strokeWidth={1.5}
                 />
-                <p className="text-sm font-semibold">Your cart is empty.</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm font-bold text-black">
+                  Your cart is empty.
+                </p>
+                <p className="text-xs text-neutral-600">
                   Browse our latest pieces and pay Cash on Delivery.
                 </p>
                 <Link
                   href="/shop"
                   onClick={() => setIsCartOpen(false)}
-                  className="mt-2 inline-flex min-h-11 items-center justify-center bg-primary px-6 text-xs font-bold uppercase tracking-wider text-primary-foreground hover:bg-primary/90"
+                  className="mt-2 inline-flex min-h-11 items-center justify-center rounded-xl border-[1.5px] border-black bg-black px-6 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-white hover:text-black"
                 >
                   Shop Collection
                 </Link>
               </div>
             ) : (
-              <ul className="divide-y divide-border">
+              <ul className="divide-y divide-black/10">
                 {items.map((item) => (
                   <li key={item.variantId} className="flex gap-3 py-4">
                     <Link
                       href={`/product/${item.productSlug}`}
                       onClick={() => setIsCartOpen(false)}
-                      className="relative h-24 w-20 shrink-0 border border-border bg-background overflow-hidden"
+                      className="relative h-24 w-20 shrink-0 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50"
                     >
                       {item.imageUrl ? (
                         <Image
@@ -263,26 +268,26 @@ export function CartProvider({
                           alt={item.productName}
                           fill
                           sizes="80px"
-                          className="object-cover"
+                          className="object-cover object-top"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">
+                        <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-neutral-500">
                           Hefly
                         </div>
                       )}
                     </Link>
 
-                    <div className="flex flex-1 flex-col justify-between min-w-0">
+                    <div className="flex min-w-0 flex-1 flex-col justify-between">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <Link
                             href={`/product/${item.productSlug}`}
                             onClick={() => setIsCartOpen(false)}
-                            className="block truncate text-sm font-semibold hover:underline"
+                            className="block truncate text-sm font-bold text-black hover:underline"
                           >
                             {item.productName}
                           </Link>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
+                          <p className="mt-0.5 text-xs text-neutral-600">
                             Size {item.size} · {item.colour}
                           </p>
                         </div>
@@ -290,21 +295,21 @@ export function CartProvider({
                           type="button"
                           onClick={() => removeItem(item.variantId)}
                           aria-label={`Remove ${item.productName}`}
-                          className="inline-flex size-9 shrink-0 items-center justify-center text-muted-foreground hover:text-destructive"
+                          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-neutral-500 hover:bg-rose-50 hover:text-destructive"
                         >
                           <Trash2 className="size-4" strokeWidth={1.9} />
                         </button>
                       </div>
 
                       <div className="mt-3 flex items-center justify-between">
-                        <div className="inline-flex items-center border border-border">
+                        <div className="inline-flex items-center rounded-lg border border-black/20">
                           <button
                             type="button"
                             onClick={() =>
                               updateQty(item.variantId, item.qty - 1)
                             }
                             aria-label="Decrease quantity"
-                            className="inline-flex size-9 items-center justify-center hover:bg-muted"
+                            className="inline-flex size-9 items-center justify-center hover:bg-neutral-100"
                           >
                             <Minus className="size-3.5" strokeWidth={2} />
                           </button>
@@ -318,13 +323,13 @@ export function CartProvider({
                             }
                             disabled={item.qty >= item.stockQty}
                             aria-label="Increase quantity"
-                            className="inline-flex size-9 items-center justify-center hover:bg-muted disabled:opacity-40"
+                            className="inline-flex size-9 items-center justify-center hover:bg-neutral-100 disabled:opacity-40"
                           >
                             <Plus className="size-3.5" strokeWidth={2} />
                           </button>
                         </div>
 
-                        <span className="text-sm font-bold tabular-nums">
+                        <span className="text-sm font-black text-black tabular-nums">
                           {formatBdtPaisa(item.unitPrice * item.qty)}
                         </span>
                       </div>
@@ -336,19 +341,17 @@ export function CartProvider({
           </div>
 
           {items.length > 0 && (
-            <SheetFooter className="bg-background px-5 py-4 gap-3">
+            <SheetFooter className="gap-3 border-t border-black/15 bg-[#cde3fe]/45 px-5 py-4">
               <div className="flex items-center justify-between text-sm">
-                <span className="font-medium text-muted-foreground">
-                  Subtotal
-                </span>
-                <span className="text-base font-extrabold tabular-nums">
+                <span className="font-semibold text-neutral-700">Subtotal</span>
+                <span className="text-base font-black text-black tabular-nums">
                   {formatBdtPaisa(subtotalPaisa)}
                 </span>
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-neutral-700">
                 Delivery:{" "}
                 {formatBdtPaisa(publicSettings.deliveryCharges.insideDhakaPaisa)}{" "}
-                Dhaka ·{" "}
+                Inside Dhaka ·{" "}
                 {formatBdtPaisa(
                   publicSettings.deliveryCharges.outsideDhakaPaisa,
                 )}{" "}

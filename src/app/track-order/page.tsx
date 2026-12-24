@@ -4,6 +4,11 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2, PackageSearch } from "lucide-react";
 import { toast } from "sonner";
+import { useCart } from "@/components/cart/cart-provider";
+import {
+  OrderReceiptPrintSheet,
+  ReceiptActions,
+} from "@/components/shop/order-receipt-print";
 import { ShopImage } from "@/components/shop/shop-image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +17,7 @@ import { ShopApiError, shopProxyFetch } from "@/lib/api";
 import {
   formatBdtPaisa,
   isValidBdPhone,
+  type OrderReceiptDto,
   type TrackOrderResponseDto,
 } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
@@ -26,8 +32,37 @@ const STATUS_LABELS: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
+function toReceiptDto(track: TrackOrderResponseDto): OrderReceiptDto {
+  return {
+    orderNumber: track.orderNumber,
+    status: track.status,
+    subtotal: track.subtotal,
+    deliveryCharge: track.deliveryCharge,
+    discountTotal: track.discountTotal,
+    grandTotal: track.grandTotal,
+    paymentMethod: track.paymentMethod,
+    paymentStatus: track.paymentStatus,
+    deliveryZone: track.deliveryZone ?? "inside_dhaka",
+    shippingName: track.shippingName || "Valued Customer",
+    maskedPhone: track.maskedPhone || "",
+    shippingAddress: track.shippingAddress || "",
+    courierProvider: track.courierProvider,
+    courierName: track.courierName,
+    courierMode: track.courierMode,
+    courierTrackingCode: track.courierTrackingCode,
+    trackingCode: track.trackingCode,
+    createdAt: track.createdAt,
+    items: track.items.map((it) => ({
+      ...it,
+      productId: it.id,
+      variantId: it.id,
+    })),
+  };
+}
+
 function TrackOrderBody() {
   const sp = useSearchParams();
+  const { publicSettings } = useCart();
   const initialOrder = sp.get("order") || "";
   const initialPhone = sp.get("phone") || "";
 
@@ -118,195 +153,218 @@ function TrackOrderBody() {
     await performLookup(cleanOrder, cleanPhone);
   };
 
-  return (
-    <div className="mx-auto max-w-3xl px-3 py-8 sm:px-5 space-y-6">
-      <div className="border-b border-border pb-4">
-        <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-          Order Status
-        </p>
-        <h1 className="mt-1 text-2xl font-black tracking-tight uppercase sm:text-3xl">
-          Track Your Order
-        </h1>
-      </div>
+  const receiptDto = React.useMemo(
+    () => (result ? toReceiptDto(result) : null),
+    [result],
+  );
 
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        className="border border-border bg-white p-5 sm:p-6 space-y-4"
-      >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <Label htmlFor="track-order">Order Number</Label>
-            <Input
-              id="track-order"
-              required
-              aria-invalid={Boolean(fieldErrors.orderNumber)}
-              value={orderNumber}
-              onChange={(e) => {
-                setOrderNumber(e.target.value);
-                setFieldErrors((p) => ({ ...p, orderNumber: undefined }));
-              }}
-              placeholder="e.g. HF-10001"
-              className={cn(
-                "mt-1.5 uppercase",
-                fieldErrors.orderNumber && "border-destructive",
-              )}
-            />
-            {fieldErrors.orderNumber && (
-              <p className="mt-1 text-xs font-medium text-destructive">
-                {fieldErrors.orderNumber}
-              </p>
-            )}
-          </div>
-          <div>
-            <Label htmlFor="track-phone">Phone Number</Label>
-            <Input
-              id="track-phone"
-              type="tel"
-              required
-              aria-invalid={Boolean(fieldErrors.phone)}
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                setFieldErrors((p) => ({ ...p, phone: undefined }));
-              }}
-              placeholder="01XXXXXXXXX"
-              className={cn(
-                "mt-1.5",
-                fieldErrors.phone && "border-destructive",
-              )}
-            />
-            {fieldErrors.phone && (
-              <p className="mt-1 text-xs font-medium text-destructive">
-                {fieldErrors.phone}
-              </p>
-            )}
-          </div>
+  return (
+    <>
+      <div className="no-print mx-auto max-w-3xl space-y-6 px-3 py-8 sm:px-5">
+        <div className="border-b border-black/15 pb-4">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-700">
+            Order Status
+          </p>
+          <h1 className="mt-1 text-2xl font-black uppercase tracking-tight text-black sm:text-3xl">
+            Track Your Order
+          </h1>
         </div>
 
-        {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-2 border border-destructive bg-white p-3 text-sm text-destructive"
-          >
-            <AlertCircle className="mt-0.5 size-4 shrink-0" strokeWidth={2} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <Button type="submit" disabled={loading}>
-          {loading ? (
-            <Loader2 className="size-4 animate-spin" strokeWidth={2} />
-          ) : (
-            <PackageSearch className="size-4" strokeWidth={1.9} />
-          )}
-          <span>{loading ? "Checking..." : "Track Order"}</span>
-        </Button>
-      </form>
-
-      {result && (
-        <div className="border border-border bg-white p-5 sm:p-6 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-4 rounded-2xl border border-black/15 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white sm:p-6"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Order {result.orderNumber}
-              </p>
-              <p className="mt-1 text-xl font-black uppercase">
-                {STATUS_LABELS[result.status] || result.status}
-              </p>
+              <Label htmlFor="track-order">Order Number</Label>
+              <Input
+                id="track-order"
+                required
+                aria-invalid={Boolean(fieldErrors.orderNumber)}
+                value={orderNumber}
+                onChange={(e) => {
+                  setOrderNumber(e.target.value);
+                  setFieldErrors((p) => ({ ...p, orderNumber: undefined }));
+                }}
+                placeholder="e.g. HF-10001"
+                className={cn(
+                  "mt-1.5 uppercase",
+                  fieldErrors.orderNumber && "border-destructive",
+                )}
+              />
+              {fieldErrors.orderNumber && (
+                <p className="mt-1 text-xs font-medium text-destructive">
+                  {fieldErrors.orderNumber}
+                </p>
+              )}
             </div>
-            <div className="text-right tabular-nums">
-              <p className="text-xs text-muted-foreground">Grand Total</p>
-              <p className="text-lg font-black">
-                {formatBdtPaisa(result.grandTotal)}
-              </p>
+            <div>
+              <Label htmlFor="track-phone">Phone Number</Label>
+              <Input
+                id="track-phone"
+                type="tel"
+                required
+                aria-invalid={Boolean(fieldErrors.phone)}
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setFieldErrors((p) => ({ ...p, phone: undefined }));
+                }}
+                placeholder="01XXXXXXXXX"
+                className={cn(
+                  "mt-1.5",
+                  fieldErrors.phone && "border-destructive",
+                )}
+              />
+              {fieldErrors.phone && (
+                <p className="mt-1 text-xs font-medium text-destructive">
+                  {fieldErrors.phone}
+                </p>
+              )}
             </div>
           </div>
 
-          {(result.courierName ||
-            result.courierProvider ||
-            result.courierTrackingCode ||
-            result.trackingCode) && (
-            <div className="border border-border bg-background/60 p-3.5 text-xs space-y-1">
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-destructive bg-rose-50/70 p-3 text-sm text-destructive"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" strokeWidth={2} />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <Button type="submit" disabled={loading}>
+            {loading ? (
+              <Loader2 className="size-4 animate-spin" strokeWidth={2} />
+            ) : (
+              <PackageSearch className="size-4" strokeWidth={1.9} />
+            )}
+            <span>{loading ? "Checking..." : "Track Order"}</span>
+          </Button>
+        </form>
+
+        {result && receiptDto && (
+          <div className="space-y-6 rounded-2xl border border-black/15 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-4">
               <div>
-                <span className="font-bold uppercase">Courier: </span>
-                <strong>
-                  {result.courierName || result.courierProvider || "Assigned"}
-                </strong>
+                <p className="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                  Order {result.orderNumber}
+                </p>
+                <p className="mt-1 text-xl font-black uppercase text-black">
+                  {STATUS_LABELS[result.status] || result.status}
+                </p>
               </div>
-              {(result.courierTrackingCode || result.trackingCode) && (
+              <div className="text-right tabular-nums">
+                <p className="text-xs text-neutral-600">Grand Total</p>
+                <p className="text-lg font-black text-black">
+                  {formatBdtPaisa(result.grandTotal)}
+                </p>
+              </div>
+            </div>
+
+            <ReceiptActions
+              receipt={receiptDto}
+              receiptToken={result.receiptToken}
+              orderNumber={result.orderNumber}
+              publicSettings={publicSettings}
+            />
+
+            {(result.courierName ||
+              result.courierProvider ||
+              result.courierTrackingCode ||
+              result.trackingCode) && (
+              <div className="space-y-1 rounded-xl border border-black/15 bg-[#cde3fe]/35 p-3.5 text-xs">
                 <div>
-                  <span className="font-bold uppercase">Tracking Code: </span>
-                  <strong className="tabular-nums">
-                    {result.courierTrackingCode || result.trackingCode}
+                  <span className="font-bold uppercase">Courier: </span>
+                  <strong>
+                    {result.courierName || result.courierProvider || "Assigned"}
                   </strong>
                 </div>
-              )}
-            </div>
-          )}
-
-          {/* Status Timeline */}
-          <div>
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
-              Timeline
-            </h2>
-            <ol className="mt-3 space-y-3 border-l-2 border-border pl-4">
-              {result.statusHistory.map((step, i) => (
-                <li key={i} className="text-sm">
-                  <p className="font-bold uppercase text-xs">
-                    {STATUS_LABELS[step.toStatus] || step.toStatus}
-                  </p>
-                  {step.note && (
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {step.note}
-                    </p>
-                  )}
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
-                    {new Date(step.createdAt).toLocaleString("en-GB")}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          {/* Items */}
-          <div>
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
-              Items
-            </h2>
-            <ul className="mt-2 divide-y divide-border border border-border">
-              {result.items.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 p-3 text-sm"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="relative h-12 w-10 shrink-0 border border-border bg-background overflow-hidden">
-                      <ShopImage
-                        src={item.imageUrlSnapshot}
-                        alt={item.nameSnapshot}
-                        fill
-                        sizes="40px"
-                        className="object-cover object-top"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate font-bold">{item.nameSnapshot}</p>
-                      <p className="text-xs text-muted-foreground">
-                        Size {item.size} · {item.colour} × {item.qty}
-                      </p>
-                    </div>
+                {(result.courierTrackingCode || result.trackingCode) && (
+                  <div>
+                    <span className="font-bold uppercase">Tracking Code: </span>
+                    <strong className="tabular-nums">
+                      {result.courierTrackingCode || result.trackingCode}
+                    </strong>
                   </div>
-                  <span className="shrink-0 font-bold tabular-nums">
-                    {formatBdtPaisa(item.lineTotal)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+                )}
+              </div>
+            )}
+
+            {/* Status Timeline */}
+            <div>
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-neutral-600">
+                Timeline
+              </h2>
+              <ol className="mt-3 space-y-3 border-l-2 border-black/20 pl-4">
+                {result.statusHistory.map((step, i) => (
+                  <li key={i} className="text-sm">
+                    <p className="text-xs font-bold uppercase text-black">
+                      {STATUS_LABELS[step.toStatus] || step.toStatus}
+                    </p>
+                    {step.note && (
+                      <p className="mt-0.5 text-xs text-neutral-600">
+                        {step.note}
+                      </p>
+                    )}
+                    <p className="mt-0.5 text-[11px] text-neutral-500">
+                      {new Date(step.createdAt).toLocaleString("en-GB")}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            {/* Items */}
+            <div>
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-neutral-600">
+                Items
+              </h2>
+              <ul className="mt-2 divide-y divide-black/10 rounded-xl border border-black/15">
+                {result.items.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 p-3 text-sm"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
+                        <ShopImage
+                          src={item.imageUrlSnapshot}
+                          alt={item.nameSnapshot}
+                          fill
+                          sizes="40px"
+                          className="object-cover object-top"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-black">
+                          {item.nameSnapshot}
+                        </p>
+                        <p className="text-xs text-neutral-600">
+                          Size {item.size} · {item.colour} × {item.qty}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-bold text-black tabular-nums">
+                      {formatBdtPaisa(item.lineTotal)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
-        </div>
+        )}
+      </div>
+
+      {receiptDto && (
+        <OrderReceiptPrintSheet
+          receipt={receiptDto}
+          publicSettings={publicSettings}
+        />
       )}
-    </div>
+    </>
   );
 }
 
@@ -314,9 +372,9 @@ export default function TrackOrderPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="mx-auto max-w-3xl px-3 py-8 sm:px-5 space-y-4">
-          <div className="h-10 w-56 bg-muted animate-pulse" />
-          <div className="h-44 w-full bg-white border border-border animate-pulse" />
+        <div className="mx-auto max-w-3xl space-y-4 px-3 py-8 sm:px-5">
+          <div className="h-10 w-56 animate-pulse rounded-lg bg-white/70" />
+          <div className="h-44 w-full animate-pulse rounded-2xl border border-black/15 bg-white" />
         </div>
       }
     >

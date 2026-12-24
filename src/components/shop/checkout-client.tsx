@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useCart } from "@/components/cart/cart-provider";
-import { CityCombobox } from "@/components/shop/city-combobox";
 import { ShopImage } from "@/components/shop/shop-image";
 import {
   TurnstileWidget,
@@ -26,7 +25,6 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { ShopApiError, shopProxyFetch } from "@/lib/api";
-import { resolveZoneForCity } from "@/lib/bd-cities";
 import { readCampaignSource } from "@/lib/campaign";
 import {
   generateTrackingEventId,
@@ -38,13 +36,17 @@ import {
   formatBdtPaisa,
   isValidBdPhone,
   type CouponEvaluationDto,
+  type DeliveryZone,
   type OrderConfirmationDto,
   type PublicSettingsDto,
 } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
 
 function createIdempotencyKey(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -52,7 +54,12 @@ function createIdempotencyKey(): string {
 
 type FieldErrors = Partial<
   Record<
-    "recipientName" | "phone" | "addressLine" | "city" | "bkashTxnId" | "turnstile",
+    | "recipientName"
+    | "phone"
+    | "addressLine"
+    | "deliveryZone"
+    | "bkashTxnId"
+    | "turnstile",
     string
   >
 >;
@@ -79,9 +86,8 @@ export function CheckoutClient({
   const [recipientName, setRecipientName] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [addressLine, setAddressLine] = React.useState("");
-  const [city, setCity] = React.useState("Dhaka");
-
-  const deliveryZone = React.useMemo(() => resolveZoneForCity(city), [city]);
+  const [deliveryZone, setDeliveryZone] =
+    React.useState<DeliveryZone>("inside_dhaka");
 
   const defaultMethod = publicSettings.paymentMethods.codEnabled
     ? "cod"
@@ -121,7 +127,7 @@ export function CheckoutClient({
         return res.formToken;
       }
     } catch {
-      // Non-fatal; user can still retry if network recovers
+      // Non-fatal
     }
     return "";
   }, []);
@@ -201,7 +207,10 @@ export function CheckoutClient({
       : baseDeliveryCharge;
 
   const discountTotal = appliedCoupon?.discountTotalPaisa ?? 0;
-  const grandTotal = Math.max(0, subtotalPaisa + deliveryCharge - discountTotal);
+  const grandTotal = Math.max(
+    0,
+    subtotalPaisa + deliveryCharge - discountTotal,
+  );
 
   const clearFieldError = (field: keyof FieldErrors) => {
     setFieldErrors((prev) => {
@@ -271,8 +280,8 @@ export function CheckoutClient({
         "Enter your full street, house, road, and area details.";
     }
 
-    if (city.trim().length < 2) {
-      errors.city = "Select your city / district.";
+    if (deliveryZone !== "inside_dhaka" && deliveryZone !== "outside_dhaka") {
+      errors.deliveryZone = "Select Inside Dhaka or Outside Dhaka.";
     }
 
     if (paymentMethod === "bkash_manual" && bkashTxnId.trim().length < 4) {
@@ -280,7 +289,8 @@ export function CheckoutClient({
     }
 
     if (turnstileActive && !turnstileToken) {
-      errors.turnstile = "Complete the security check before placing your order.";
+      errors.turnstile =
+        "Complete the security check before placing your order.";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -309,6 +319,9 @@ export function CheckoutClient({
         activeFormToken = await refreshCheckoutToken();
       }
 
+      const cityLabel =
+        deliveryZone === "inside_dhaka" ? "Inside Dhaka" : "Outside Dhaka";
+
       const order = await shopProxyFetch<OrderConfirmationDto>("/orders", {
         method: "POST",
         headers: {
@@ -318,7 +331,7 @@ export function CheckoutClient({
           recipientName: recipientName.trim(),
           phone: cleanPhone,
           addressLine: addressLine.trim(),
-          city: city.trim(),
+          city: cityLabel,
           deliveryZone,
           paymentMethod,
           bkashTxnId:
@@ -373,14 +386,16 @@ export function CheckoutClient({
 
   if (items.length === 0) {
     return (
-      <div className="border border-border bg-white px-6 py-16 text-center">
-        <h2 className="text-xl font-black uppercase">Nothing to checkout</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+      <div className="rounded-2xl border border-black/15 bg-white px-6 py-16 text-center shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white">
+        <h2 className="text-xl font-black uppercase text-black">
+          Nothing to checkout
+        </h2>
+        <p className="mt-2 text-sm text-neutral-600">
           Add an item to your cart before proceeding to checkout.
         </p>
         <Link
           href="/shop"
-          className="mt-5 inline-flex min-h-11 items-center justify-center bg-primary px-6 text-xs font-bold uppercase tracking-wider text-primary-foreground hover:bg-primary/90"
+          className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl border-[1.5px] border-black bg-black px-6 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-white hover:text-black"
         >
           Return to Shop
         </Link>
@@ -409,23 +424,23 @@ export function CheckoutClient({
       </div>
 
       {/* Left form fields — strictly 4 customer fields */}
-      <div className="lg:col-span-7 space-y-6">
+      <div className="space-y-6 lg:col-span-7">
         {formError && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 border border-destructive bg-white p-4 text-sm font-medium text-destructive"
+            className="flex items-start gap-2.5 rounded-2xl border border-destructive bg-white p-4 text-sm font-medium text-destructive shadow-xs"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" strokeWidth={2} />
             <span>{formError}</span>
           </div>
         )}
 
-        <section className="border border-border bg-white p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-border pb-3">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider">
+        <section className="space-y-4 rounded-2xl border border-black/15 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white sm:p-6">
+          <div className="flex items-center justify-between border-b border-black/10 pb-3">
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-black">
               1. Delivery Details
             </h2>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span className="rounded-full bg-[#cde3fe]/60 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-black">
               Guest COD Checkout
             </span>
           </div>
@@ -501,7 +516,7 @@ export function CheckoutClient({
                 setAddressLine(e.target.value);
                 clearFieldError("addressLine");
               }}
-              placeholder="House / Holding No., Road, Block, Area / Thana"
+              placeholder="House / Holding No., Road, Block, Area / Thana, District"
               className={cn(
                 "mt-1.5",
                 fieldErrors.addressLine && "border-destructive",
@@ -515,30 +530,83 @@ export function CheckoutClient({
           </div>
 
           <div>
-            <Label htmlFor="co-city">City / District *</Label>
-            <div className="mt-1.5">
-              <CityCombobox
-                id="co-city"
-                value={city}
-                onChange={(selected) => {
-                  setCity(selected.name);
-                  clearFieldError("city");
-                }}
-                insideDhakaPaisa={publicSettings.deliveryCharges.insideDhakaPaisa}
-                outsideDhakaPaisa={
-                  publicSettings.deliveryCharges.outsideDhakaPaisa
-                }
-                invalid={Boolean(fieldErrors.city)}
-              />
-            </div>
-            {fieldErrors.city && (
+            <Label>Delivery Area / City *</Label>
+            <RadioGroup
+              value={deliveryZone}
+              onValueChange={(val) => {
+                setDeliveryZone(
+                  val === "outside_dhaka" ? "outside_dhaka" : "inside_dhaka",
+                );
+                clearFieldError("deliveryZone");
+              }}
+              className="mt-1.5 grid grid-cols-1 gap-3 sm:grid-cols-2"
+            >
+              <label
+                htmlFor="zone-inside"
+                className={cn(
+                  "flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 transition-colors",
+                  deliveryZone === "inside_dhaka"
+                    ? "border-black bg-[#cde3fe]/35 ring-1 ring-black"
+                    : "border-black/15 bg-white hover:border-black",
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  <RadioGroupItem id="zone-inside" value="inside_dhaka" />
+                  <div>
+                    <p className="text-xs font-extrabold uppercase text-black">
+                      Inside Dhaka
+                    </p>
+                    <p className="text-[11px] text-neutral-600">
+                      24–48 hours delivery
+                    </p>
+                  </div>
+                </div>
+                <strong className="text-xs font-black text-black tabular-nums">
+                  {qualifiesFreeByThreshold || appliedCoupon?.freeDelivery
+                    ? "Free"
+                    : formatBdtPaisa(
+                        publicSettings.deliveryCharges.insideDhakaPaisa,
+                      )}
+                </strong>
+              </label>
+
+              <label
+                htmlFor="zone-outside"
+                className={cn(
+                  "flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 transition-colors",
+                  deliveryZone === "outside_dhaka"
+                    ? "border-black bg-[#cde3fe]/35 ring-1 ring-black"
+                    : "border-black/15 bg-white hover:border-black",
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  <RadioGroupItem id="zone-outside" value="outside_dhaka" />
+                  <div>
+                    <p className="text-xs font-extrabold uppercase text-black">
+                      Outside Dhaka
+                    </p>
+                    <p className="text-[11px] text-neutral-600">
+                      3–5 business days
+                    </p>
+                  </div>
+                </div>
+                <strong className="text-xs font-black text-black tabular-nums">
+                  {qualifiesFreeByThreshold || appliedCoupon?.freeDelivery
+                    ? "Free"
+                    : formatBdtPaisa(
+                        publicSettings.deliveryCharges.outsideDhakaPaisa,
+                      )}
+                </strong>
+              </label>
+            </RadioGroup>
+            {fieldErrors.deliveryZone && (
               <p className="mt-1 text-xs font-medium text-destructive">
-                {fieldErrors.city}
+                {fieldErrors.deliveryZone}
               </p>
             )}
 
-            <div className="mt-2 flex items-center justify-between border border-border bg-background/50 px-3 py-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold">
+            <div className="mt-2.5 flex items-center justify-between rounded-xl border border-black/10 bg-neutral-50 px-3.5 py-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-black">
                 <Truck className="size-3.5" strokeWidth={1.9} />
                 <span>
                   {deliveryZone === "inside_dhaka"
@@ -546,7 +614,7 @@ export function CheckoutClient({
                     : "Outside Dhaka Delivery (3–5 days)"}
                 </span>
               </span>
-              <strong className="tabular-nums">
+              <strong className="text-black tabular-nums">
                 {deliveryCharge === 0 ? "Free" : formatBdtPaisa(deliveryCharge)}
               </strong>
             </div>
@@ -554,8 +622,8 @@ export function CheckoutClient({
         </section>
 
         {/* Payment Method */}
-        <section className="border border-border bg-white p-5 sm:p-6 space-y-4">
-          <h2 className="text-sm font-extrabold uppercase tracking-wider border-b border-border pb-3">
+        <section className="space-y-4 rounded-2xl border border-black/15 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white sm:p-6">
+          <h2 className="border-b border-black/10 pb-3 text-sm font-extrabold uppercase tracking-wider text-black">
             2. Payment Method
           </h2>
 
@@ -571,18 +639,18 @@ export function CheckoutClient({
               <label
                 htmlFor="pay-cod"
                 className={cn(
-                  "flex min-h-14 cursor-pointer items-center gap-3 border p-3.5 transition-colors",
+                  "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition-colors",
                   paymentMethod === "cod"
-                    ? "border-primary bg-background/60"
-                    : "border-border bg-white",
+                    ? "border-black bg-[#cde3fe]/35 ring-1 ring-black"
+                    : "border-black/15 bg-white hover:border-black",
                 )}
               >
                 <RadioGroupItem id="pay-cod" value="cod" />
                 <div>
-                  <p className="text-xs font-extrabold uppercase">
+                  <p className="text-xs font-extrabold uppercase text-black">
                     Cash on Delivery (COD)
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-neutral-600">
                     Pay in cash when your parcel arrives.
                   </p>
                 </div>
@@ -593,18 +661,18 @@ export function CheckoutClient({
               <label
                 htmlFor="pay-bkash"
                 className={cn(
-                  "flex min-h-14 cursor-pointer items-center gap-3 border p-3.5 transition-colors",
+                  "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition-colors",
                   paymentMethod === "bkash_manual"
-                    ? "border-primary bg-background/60"
-                    : "border-border bg-white",
+                    ? "border-black bg-[#cde3fe]/35 ring-1 ring-black"
+                    : "border-black/15 bg-white hover:border-black",
                 )}
               >
                 <RadioGroupItem id="pay-bkash" value="bkash_manual" />
                 <div>
-                  <p className="text-xs font-extrabold uppercase">
+                  <p className="text-xs font-extrabold uppercase text-black">
                     bKash Manual Payment
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-neutral-600">
                     Send Money and enter your Transaction ID below.
                   </p>
                 </div>
@@ -613,16 +681,16 @@ export function CheckoutClient({
           </RadioGroup>
 
           {paymentMethod === "bkash_manual" && (
-            <div className="border border-border bg-background/50 p-4 space-y-3">
+            <div className="space-y-3 rounded-xl border border-black/15 bg-neutral-50 p-4">
               {publicSettings.paymentMethods.bkashNumber && (
-                <p className="text-xs font-bold">
+                <p className="text-xs font-bold text-black">
                   bKash Number:{" "}
                   <span className="tabular-nums underline">
                     {publicSettings.paymentMethods.bkashNumber}
                   </span>
                 </p>
               )}
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-neutral-600">
                 {publicSettings.paymentMethods.bkashInstructions}
               </p>
               <div>
@@ -654,15 +722,15 @@ export function CheckoutClient({
       </div>
 
       {/* Right sticky summary */}
-      <aside className="lg:col-span-5 border border-border bg-white p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
-        <h2 className="text-sm font-extrabold uppercase tracking-wider border-b border-border pb-3">
+      <aside className="space-y-5 rounded-2xl border border-black/15 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white sm:p-6 lg:sticky lg:top-24 lg:col-span-5">
+        <h2 className="border-b border-black/10 pb-3 text-sm font-extrabold uppercase tracking-wider text-black">
           Order Summary ({items.reduce((s, i) => s + i.qty, 0)})
         </h2>
 
-        <ul className="divide-y divide-border max-h-64 overflow-y-auto">
+        <ul className="max-h-64 divide-y divide-black/10 overflow-y-auto">
           {items.map((item) => (
             <li key={item.variantId} className="flex items-center gap-3 py-3">
-              <div className="relative h-14 w-12 shrink-0 border border-border bg-background overflow-hidden">
+              <div className="relative h-14 w-12 shrink-0 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
                 <ShopImage
                   src={item.imageUrl}
                   alt={item.productName}
@@ -672,12 +740,14 @@ export function CheckoutClient({
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-bold">{item.productName}</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="truncate text-xs font-bold text-black">
+                  {item.productName}
+                </p>
+                <p className="text-[11px] text-neutral-600">
                   {item.size} · {item.colour} × {item.qty}
                 </p>
               </div>
-              <span className="text-xs font-bold tabular-nums">
+              <span className="text-xs font-bold text-black tabular-nums">
                 {formatBdtPaisa(item.unitPrice * item.qty)}
               </span>
             </li>
@@ -685,11 +755,11 @@ export function CheckoutClient({
         </ul>
 
         {/* Coupon box */}
-        <div className="border-t border-border pt-4">
+        <div className="border-t border-black/10 pt-4">
           {appliedCoupon ? (
-            <div className="flex items-center justify-between border border-border bg-background/60 px-3 py-2 text-xs">
-              <div className="flex items-center gap-2 font-bold">
-                <CheckCircle2 className="size-4 text-success" strokeWidth={2} />
+            <div className="flex items-center justify-between rounded-xl border border-black/15 bg-emerald-50/70 px-3 py-2 text-xs">
+              <div className="flex items-center gap-2 font-bold text-emerald-800">
+                <CheckCircle2 className="size-4 text-emerald-700" strokeWidth={2} />
                 <span>Coupon {appliedCoupon.code} applied</span>
               </div>
               <button
@@ -699,7 +769,7 @@ export function CheckoutClient({
                   setCouponInput("");
                 }}
                 aria-label="Remove coupon"
-                className="inline-flex size-8 items-center justify-center hover:bg-muted"
+                className="inline-flex size-8 items-center justify-center rounded-lg hover:bg-black/5"
               >
                 <X className="size-3.5" strokeWidth={2} />
               </button>
@@ -732,37 +802,41 @@ export function CheckoutClient({
         </div>
 
         {/* Totals */}
-        <div className="space-y-2 border-t border-border pt-4 text-sm tabular-nums">
+        <div className="space-y-2 border-t border-black/10 pt-4 text-sm tabular-nums">
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Subtotal</span>
-            <span className="font-semibold">
+            <span className="text-neutral-600">Subtotal</span>
+            <span className="font-semibold text-black">
               {formatBdtPaisa(subtotalPaisa)}
             </span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">
-              Delivery ({deliveryZone === "inside_dhaka" ? "Inside Dhaka" : "Outside Dhaka"})
+            <span className="text-neutral-600">
+              Delivery (
+              {deliveryZone === "inside_dhaka"
+                ? "Inside Dhaka"
+                : "Outside Dhaka"}
+              )
             </span>
-            <span className="font-semibold">
+            <span className="font-semibold text-black">
               {deliveryCharge === 0 ? "Free" : formatBdtPaisa(deliveryCharge)}
             </span>
           </div>
           {discountTotal > 0 && (
-            <div className="flex justify-between text-success">
+            <div className="flex justify-between text-emerald-700">
               <span>Discount</span>
               <span className="font-semibold">
                 -{formatBdtPaisa(discountTotal)}
               </span>
             </div>
           )}
-          <div className="flex justify-between border-t border-border pt-3 text-base font-black">
+          <div className="flex justify-between border-t border-black/15 pt-3 text-base font-black text-black">
             <span>Total</span>
             <span>{formatBdtPaisa(grandTotal)}</span>
           </div>
         </div>
 
         {turnstileActive && (
-          <div className="border-t border-border pt-3 space-y-1.5">
+          <div className="space-y-1.5 border-t border-black/10 pt-3">
             <TurnstileWidget
               ref={turnstileRef}
               enabled={turnstileActive}
@@ -784,15 +858,20 @@ export function CheckoutClient({
           </div>
         )}
 
-        <Button type="submit" disabled={submitting} size="lg" className="w-full">
+        <Button
+          type="submit"
+          disabled={submitting}
+          size="lg"
+          className="w-full"
+        >
           {submitting && (
             <Loader2 className="size-4 animate-spin" strokeWidth={2} />
           )}
           <span>{submitting ? "Placing Order..." : "Confirm Order"}</span>
         </Button>
 
-        <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground text-center">
-          <ShieldCheck className="size-3.5 shrink-0" strokeWidth={1.9} />
+        <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-neutral-600">
+          <ShieldCheck className="size-3.5 shrink-0 text-black" strokeWidth={1.9} />
           <span>
             Our team calls to confirm Cash on Delivery orders before dispatch.
           </span>

@@ -11,19 +11,14 @@ export default async function CheckoutPage() {
   const publicSettings = await fetchPublicSettings();
 
   return (
-    <div className="mx-auto max-w-[1320px] px-3 py-6 sm:px-5 sm:py-8">
-      <div className="border-b border-border pb-4">
-        <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-          Guest Checkout
-        </p>
-        <h1 className="mt-1 text-2xl font-black tracking-tight uppercase sm:text-3xl">
-          Complete Your Order
+    <div className="mx-auto max-w-[1200px] px-3 pt-8 pb-16 sm:px-5 sm:pt-12">
+      <header className="mb-8 border-b-2 border-black pb-5">
+        <h1 className="text-3xl font-black tracking-tight sm:text-5xl">
+          Checkout
         </h1>
-      </div>
-
-      <div className="mt-6">
-        <CheckoutClient publicSettings={publicSettings} />
-      </div>
+        <p className="mt-2 text-sm text-muted-foreground">No account needed.</p>
+      </header>
+      <CheckoutClient publicSettings={publicSettings} />
     </div>
   );
 }

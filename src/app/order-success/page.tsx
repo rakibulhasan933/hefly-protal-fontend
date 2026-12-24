@@ -12,6 +12,11 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useCart } from "@/components/cart/cart-provider";
+import {
+  OrderReceiptPrintSheet,
+  ReceiptActions,
+} from "@/components/shop/order-receipt-print";
 import { ShopImage } from "@/components/shop/shop-image";
 import { ShopApiError, shopProxyFetch } from "@/lib/api";
 import { formatBdtPaisa, type OrderReceiptDto } from "@/lib/contracts";
@@ -19,9 +24,11 @@ import { trackShopFunnelEvent } from "@/lib/tracking";
 
 function OrderSuccessBody() {
   const sp = useSearchParams();
+  const { publicSettings } = useCart();
   const orderParam = sp.get("order")?.trim() || "";
   const receiptParam = sp.get("receipt")?.trim() || "";
-  const queryKey = orderParam && receiptParam ? `${orderParam}:${receiptParam}` : "";
+  const queryKey =
+    orderParam && receiptParam ? `${orderParam}:${receiptParam}` : "";
 
   const [lookupState, setLookupState] = React.useState<{
     key: string;
@@ -108,11 +115,11 @@ function OrderSuccessBody() {
   if (loading) {
     return (
       <div className="mx-auto max-w-2xl px-3 py-10 sm:px-5">
-        <div className="border border-border bg-white p-6 sm:p-8 space-y-5">
-          <div className="h-8 w-2/3 bg-muted animate-pulse" />
-          <div className="h-4 w-1/2 bg-muted animate-pulse" />
-          <div className="h-28 w-full bg-muted animate-pulse" />
-          <div className="h-24 w-full bg-muted animate-pulse" />
+        <div className="space-y-5 rounded-2xl border border-black/15 bg-white p-6 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white sm:p-8">
+          <div className="h-8 w-2/3 animate-pulse rounded-lg bg-neutral-100" />
+          <div className="h-4 w-1/2 animate-pulse rounded-lg bg-neutral-100" />
+          <div className="h-28 w-full animate-pulse rounded-xl bg-neutral-100" />
+          <div className="h-24 w-full animate-pulse rounded-xl bg-neutral-100" />
         </div>
       </div>
     );
@@ -121,20 +128,20 @@ function OrderSuccessBody() {
   if (!receipt) {
     return (
       <div className="mx-auto max-w-xl px-3 py-10 sm:px-5">
-        <div className="border border-border bg-white p-6 sm:p-8 space-y-5">
-          <div className="flex items-start gap-3 border-b border-border pb-4">
+        <div className="space-y-5 rounded-2xl border border-black/15 bg-white p-6 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white sm:p-8">
+          <div className="flex items-start gap-3 border-b border-black/10 pb-4">
             <AlertCircle
-              className="mt-0.5 size-6 shrink-0 text-muted-foreground"
+              className="mt-0.5 size-6 shrink-0 text-neutral-600"
               strokeWidth={1.9}
             />
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-600">
                 Order Receipt
               </p>
-              <h1 className="mt-1 text-xl font-black uppercase tracking-tight">
+              <h1 className="mt-1 text-xl font-black uppercase tracking-tight text-black">
                 {orderParam ? `Order ${orderParam}` : "Receipt Unavailable"}
               </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-1 text-sm text-neutral-600">
                 {lookupError ||
                   "Use your order number and phone number to check your order status anytime."}
               </p>
@@ -148,14 +155,14 @@ function OrderSuccessBody() {
                   ? `/track-order?order=${encodeURIComponent(orderParam)}`
                   : "/track-order"
               }
-              className="inline-flex min-h-11 items-center gap-2 bg-primary px-5 text-xs font-bold uppercase tracking-wider text-primary-foreground hover:bg-primary/90"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border-[1.5px] border-black bg-black px-5 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-white hover:text-black"
             >
               <PackageSearch className="size-4" strokeWidth={1.9} />
               <span>Track Order</span>
             </Link>
             <Link
               href="/shop"
-              className="inline-flex min-h-11 items-center gap-2 border border-border bg-white px-5 text-xs font-bold uppercase tracking-wider hover:bg-muted"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-black/20 bg-white px-5 text-xs font-bold uppercase tracking-wider text-black transition-colors hover:border-black"
             >
               <ShoppingBag className="size-4" strokeWidth={1.9} />
               <span>Continue Shopping</span>
@@ -172,181 +179,209 @@ function OrderSuccessBody() {
       : "3–5 business days outside Dhaka";
 
   return (
-    <div className="mx-auto max-w-2xl px-3 py-10 sm:px-5">
-      <div className="border border-border bg-white p-6 sm:p-8 space-y-6">
-        <div className="flex items-start gap-3 border-b border-border pb-5">
-          <CheckCircle2
-            className="mt-0.5 size-7 shrink-0 text-success"
-            strokeWidth={2}
-          />
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-              Order Confirmed &amp; Received
-            </p>
-            <h1 className="mt-1 text-2xl font-black uppercase tracking-tight">
-              Thank You, {receipt.shippingName}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {receipt.paymentMethod === "bkash_manual"
-                ? "We received your bKash transaction reference and will verify it shortly."
-                : "Our team will call you briefly to confirm your Cash on Delivery order before dispatch."}
-            </p>
-          </div>
-        </div>
-
-        {/* Copyable Order Number + Payment/Delivery Summary */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 border border-border bg-background/50 p-4">
-          <div className="space-y-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Order Number
-            </p>
-            <div className="flex items-center gap-2">
-              <span className="text-lg font-black tabular-nums">
-                {receipt.orderNumber}
-              </span>
-              <button
-                type="button"
-                onClick={() => void handleCopyOrderNumber()}
-                aria-label="Copy order number"
-                className="inline-flex min-h-9 items-center gap-1 border border-border bg-white px-2.5 text-[11px] font-bold uppercase hover:bg-muted"
-              >
-                {copied ? (
-                  <Check className="size-3.5 text-success" strokeWidth={2} />
-                ) : (
-                  <Copy className="size-3.5" strokeWidth={1.9} />
-                )}
-                <span>{copied ? "Copied" : "Copy"}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-1 sm:text-right">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {receipt.paymentMethod === "cod"
-                ? "Cash on Delivery Payable"
-                : "bKash Manual Total"}
-            </p>
-            <p className="text-lg font-black tabular-nums">
-              {formatBdtPaisa(receipt.grandTotal)}
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs border border-border p-4">
-          <div>
-            <p className="font-extrabold uppercase tracking-wider text-muted-foreground">
-              Delivery Address
-            </p>
-            <p className="mt-1 font-bold text-sm">{receipt.shippingName}</p>
-            <p className="text-muted-foreground tabular-nums">
-              {receipt.maskedPhone}
-            </p>
-            <p className="mt-1 leading-relaxed">{receipt.shippingAddress}</p>
-          </div>
-          <div>
-            <p className="font-extrabold uppercase tracking-wider text-muted-foreground">
-              Estimated Delivery
-            </p>
-            <p className="mt-1 font-bold text-sm">{expectedEta}</p>
-            {(receipt.courierName || receipt.courierProvider) && (
-              <p className="mt-1.5 text-xs">
-                <span className="font-bold uppercase">Courier:</span>{" "}
-                {receipt.courierName || receipt.courierProvider}
-                {(receipt.courierTrackingCode || receipt.trackingCode) && (
-                  <>
-                    {" "}
-                    · Tracking:{" "}
-                    <strong className="tabular-nums">
-                      {receipt.courierTrackingCode || receipt.trackingCode}
-                    </strong>
-                  </>
-                )}
+    <>
+      <div className="no-print mx-auto max-w-2xl px-3 py-10 sm:px-5">
+        <div className="space-y-6 rounded-2xl border border-black/15 bg-white p-6 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white sm:p-8">
+          <div className="flex items-start gap-3 border-b border-black/10 pb-5">
+            <CheckCircle2
+              className="mt-0.5 size-7 shrink-0 text-emerald-700"
+              strokeWidth={2}
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-600">
+                Order Confirmed &amp; Received
               </p>
-            )}
-            <p className="mt-1 text-muted-foreground">
-              Keep your order number handy to track courier progress.
-            </p>
+              <h1 className="mt-1 text-2xl font-black uppercase tracking-tight text-black">
+                Thank You, {receipt.shippingName}
+              </h1>
+              <p className="mt-1 text-sm text-neutral-600">
+                {receipt.paymentMethod === "bkash_manual"
+                  ? "We received your bKash transaction reference and will verify it shortly."
+                  : "Our team will call you briefly to confirm your Cash on Delivery order before dispatch."}
+              </p>
+            </div>
           </div>
-        </div>
 
-        {/* Itemized Summary */}
-        <div className="space-y-4">
-          <h2 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
-            Items Ordered ({receipt.items.reduce((acc, i) => acc + i.qty, 0)})
-          </h2>
-          <ul className="divide-y divide-border border border-border">
-            {receipt.items.map((item) => (
-              <li
-                key={item.id}
-                className="flex items-center justify-between gap-3 p-3 text-sm"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="relative h-14 w-12 shrink-0 border border-border bg-background overflow-hidden">
-                    <ShopImage
-                      src={item.imageUrlSnapshot}
-                      alt={item.nameSnapshot}
-                      fill
-                      sizes="48px"
-                      className="object-cover object-top"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate font-bold">{item.nameSnapshot}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Size {item.size} · {item.colour} × {item.qty}
-                    </p>
-                  </div>
-                </div>
-                <span className="shrink-0 font-bold tabular-nums">
-                  {formatBdtPaisa(item.lineTotal)}
+          {/* Receipt Download & Print Buttons */}
+          <ReceiptActions
+            receipt={receipt}
+            receiptToken={receiptParam}
+            orderNumber={receipt.orderNumber}
+            publicSettings={publicSettings}
+          />
+
+          {/* Copyable Order Number + Payment/Delivery Summary */}
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-black/15 bg-[#cde3fe]/35 p-4 sm:grid-cols-2">
+            <div className="space-y-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                Order Number
+              </p>
+              <div className="flex items-center gap-2">
+                <span className="text-lg font-black text-black tabular-nums">
+                  {receipt.orderNumber}
                 </span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="space-y-1.5 text-sm tabular-nums border-t border-border pt-3">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Subtotal</span>
-              <span>{formatBdtPaisa(receipt.subtotal)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Delivery</span>
-              <span>
-                {receipt.deliveryCharge === 0
-                  ? "Free"
-                  : formatBdtPaisa(receipt.deliveryCharge)}
-              </span>
-            </div>
-            {receipt.discountTotal > 0 && (
-              <div className="flex justify-between text-success">
-                <span>Discount</span>
-                <span>-{formatBdtPaisa(receipt.discountTotal)}</span>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyOrderNumber()}
+                  aria-label="Copy order number"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-black/20 bg-white px-2.5 text-[11px] font-bold uppercase text-black transition-colors hover:border-black"
+                >
+                  {copied ? (
+                    <Check
+                      className="size-3.5 text-emerald-700"
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    <Copy className="size-3.5" strokeWidth={1.9} />
+                  )}
+                  <span>{copied ? "Copied" : "Copy"}</span>
+                </button>
               </div>
-            )}
-            <div className="flex justify-between border-t border-border pt-2 font-black text-base">
-              <span>Total</span>
-              <span>{formatBdtPaisa(receipt.grandTotal)}</span>
+            </div>
+
+            <div className="space-y-1 sm:text-right">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                {receipt.paymentMethod === "cod"
+                  ? "Cash on Delivery Payable"
+                  : "bKash Manual Total"}
+              </p>
+              <p className="text-lg font-black text-black tabular-nums">
+                {formatBdtPaisa(receipt.grandTotal)}
+              </p>
             </div>
           </div>
-        </div>
 
-        <div className="flex flex-wrap gap-3 pt-2">
-          <Link
-            href={`/track-order?order=${encodeURIComponent(receipt.orderNumber)}`}
-            className="inline-flex min-h-11 items-center gap-2 bg-primary px-5 text-xs font-bold uppercase tracking-wider text-primary-foreground hover:bg-primary/90"
-          >
-            <PackageSearch className="size-4" strokeWidth={1.9} />
-            <span>Track This Order</span>
-          </Link>
-          <Link
-            href="/shop"
-            className="inline-flex min-h-11 items-center border border-border bg-white px-5 text-xs font-bold uppercase tracking-wider hover:bg-muted"
-          >
-            Continue Shopping
-          </Link>
+          <div className="grid grid-cols-1 gap-4 rounded-xl border border-black/15 p-4 text-xs sm:grid-cols-2">
+            <div>
+              <p className="font-extrabold uppercase tracking-wider text-neutral-600">
+                Delivery Address
+              </p>
+              <p className="mt-1 text-sm font-bold text-black">
+                {receipt.shippingName}
+              </p>
+              <p className="text-neutral-600 tabular-nums">
+                {receipt.maskedPhone}
+              </p>
+              <p className="mt-1 leading-relaxed text-black">
+                {receipt.shippingAddress}
+              </p>
+            </div>
+            <div>
+              <p className="font-extrabold uppercase tracking-wider text-neutral-600">
+                Estimated Delivery
+              </p>
+              <p className="mt-1 text-sm font-bold text-black">{expectedEta}</p>
+              {(receipt.courierName || receipt.courierProvider) && (
+                <p className="mt-1.5 text-xs text-black">
+                  <span className="font-bold uppercase">Courier:</span>{" "}
+                  {receipt.courierName || receipt.courierProvider}
+                  {(receipt.courierTrackingCode || receipt.trackingCode) && (
+                    <>
+                      {" "}
+                      · Tracking:{" "}
+                      <strong className="tabular-nums">
+                        {receipt.courierTrackingCode || receipt.trackingCode}
+                      </strong>
+                    </>
+                  )}
+                </p>
+              )}
+              <p className="mt-1 text-neutral-600">
+                Keep your order number handy to track courier progress.
+              </p>
+            </div>
+          </div>
+
+          {/* Itemized Summary */}
+          <div className="space-y-4">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-neutral-600">
+              Items Ordered (
+              {receipt.items.reduce((acc, i) => acc + i.qty, 0)})
+            </h2>
+            <ul className="divide-y divide-black/10 rounded-xl border border-black/15">
+              {receipt.items.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 p-3 text-sm"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="relative h-14 w-12 shrink-0 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
+                      <ShopImage
+                        src={item.imageUrlSnapshot}
+                        alt={item.nameSnapshot}
+                        fill
+                        sizes="48px"
+                        className="object-cover object-top"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-black">
+                        {item.nameSnapshot}
+                      </p>
+                      <p className="text-xs text-neutral-600">
+                        Size {item.size} · {item.colour} × {item.qty}
+                        {item.sku ? ` · ${item.sku}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 font-bold text-black tabular-nums">
+                    {formatBdtPaisa(item.lineTotal)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="space-y-1.5 border-t border-black/10 pt-3 text-sm tabular-nums">
+              <div className="flex justify-between">
+                <span className="text-neutral-600">Subtotal</span>
+                <span className="text-black">
+                  {formatBdtPaisa(receipt.subtotal)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-neutral-600">Delivery</span>
+                <span className="text-black">
+                  {receipt.deliveryCharge === 0
+                    ? "Free"
+                    : formatBdtPaisa(receipt.deliveryCharge)}
+                </span>
+              </div>
+              {receipt.discountTotal > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>Discount</span>
+                  <span>-{formatBdtPaisa(receipt.discountTotal)}</span>
+                </div>
+              )}
+              <div className="flex justify-between border-t border-black/15 pt-2 text-base font-black text-black">
+                <span>Total</span>
+                <span>{formatBdtPaisa(receipt.grandTotal)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Link
+              href={`/track-order?order=${encodeURIComponent(receipt.orderNumber)}`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border-[1.5px] border-black bg-black px-5 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-white hover:text-black"
+            >
+              <PackageSearch className="size-4" strokeWidth={1.9} />
+              <span>Track This Order</span>
+            </Link>
+            <Link
+              href="/shop"
+              className="inline-flex min-h-11 items-center rounded-xl border border-black/20 bg-white px-5 text-xs font-bold uppercase tracking-wider text-black transition-colors hover:border-black"
+            >
+              Continue Shopping
+            </Link>
+          </div>
         </div>
       </div>
-    </div>
+
+      <OrderReceiptPrintSheet
+        receipt={receipt}
+        publicSettings={publicSettings}
+      />
+    </>
   );
 }
 
@@ -355,9 +390,9 @@ export default function OrderSuccessPage() {
     <React.Suspense
       fallback={
         <div className="mx-auto max-w-2xl px-3 py-10 sm:px-5">
-          <div className="border border-border bg-white p-6 sm:p-8 space-y-4">
-            <div className="h-8 w-2/3 bg-muted animate-pulse" />
-            <div className="h-24 w-full bg-muted animate-pulse" />
+          <div className="space-y-4 rounded-2xl border border-black/15 bg-white p-6 shadow-xs sm:p-8">
+            <div className="h-8 w-2/3 animate-pulse rounded-lg bg-neutral-100" />
+            <div className="h-24 w-full animate-pulse rounded-xl bg-neutral-100" />
           </div>
         </div>
       }

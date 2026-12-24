@@ -10,9 +10,12 @@ import {
   Minus,
   Plus,
   RefreshCw,
+  Repeat,
   Ruler,
   ShoppingBag,
   Star,
+  Truck,
+  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { shopProxyFetch, ShopApiError } from "@/lib/api";
@@ -26,7 +29,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -43,6 +45,33 @@ import {
   type PublicSettingsDto,
 } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
+
+const ACTION =
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-[1.5px] border-black px-5 text-sm font-extrabold uppercase tracking-wide transition-colors active:scale-[0.99] disabled:pointer-events-none disabled:opacity-40";
+const CHOICE =
+  "min-h-11 rounded-xl border px-3 text-sm font-bold transition-colors";
+const CHOSEN = "border-black bg-black text-white";
+const UNCHOSEN = "border-black/20 bg-white text-black hover:border-black";
+
+function Stars({ rating }: { rating: number }) {
+  return (
+    <span
+      className="flex gap-0.5"
+      role="img"
+      aria-label={`${rating.toFixed(1)} out of 5 stars`}
+    >
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Star
+          key={i}
+          className={cn(
+            "size-4",
+            i < Math.round(rating) ? "fill-foreground" : "opacity-30",
+          )}
+        />
+      ))}
+    </span>
+  );
+}
 
 export function ProductDetailClient({
   product,
@@ -84,9 +113,7 @@ export function ProductDetailClient({
   const uniqueColours = React.useMemo(() => {
     const map = new Map<string, string | null>();
     for (const v of product.variants) {
-      if (!map.has(v.colour)) {
-        map.set(v.colour, v.colourHex);
-      }
+      if (!map.has(v.colour)) map.set(v.colour, v.colourHex);
     }
     return Array.from(map.entries()).map(([colour, hex]) => ({ colour, hex }));
   }, [product.variants]);
@@ -114,10 +141,12 @@ export function ProductDetailClient({
   const selectedVariant =
     product.variants.find((v) => v.id === selectedVariantId) ?? firstAvailable;
 
-  const activePrice =
-    selectedVariant?.priceOverride ?? product.basePrice;
+  const activePrice = selectedVariant?.priceOverride ?? product.basePrice;
+  const saving = Math.max(0, (product.compareAtPrice ?? 0) - activePrice);
   const inStock = Boolean(selectedVariant && selectedVariant.stockQty > 0);
   const maxQty = selectedVariant ? Math.max(1, selectedVariant.stockQty) : 1;
+  const lowStock =
+    inStock && selectedVariant!.stockQty <= selectedVariant!.lowStockThreshold;
 
   const handleColourChange = (colour: string) => {
     setPickedColour(colour);
@@ -137,7 +166,9 @@ export function ProductDetailClient({
     if (!target || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+        setShowStickyBar(
+          !entry.isIntersecting && entry.boundingClientRect.top < 0,
+        );
       },
       { threshold: 0 },
     );
@@ -185,9 +216,7 @@ export function ProductDetailClient({
       ],
     });
 
-    if (goCheckout) {
-      router.push("/checkout");
-    }
+    if (goCheckout) router.push("/checkout");
   };
 
   // Reviews state (with client pagination)
@@ -197,6 +226,8 @@ export function ProductDetailClient({
   const [reviewsMeta, setReviewsMeta] = React.useState(initialReviews.meta);
   const [reviewsLoading, setReviewsLoading] = React.useState(false);
   const [reviewsError, setReviewsError] = React.useState<string | null>(null);
+  const [lightboxImage, setLightboxImage] = React.useState<string | null>(null);
+  const failedPage = React.useRef(1);
 
   const loadReviewsPage = async (targetPage: number) => {
     setReviewsLoading(true);
@@ -208,6 +239,7 @@ export function ProductDetailClient({
       setReviewsList(res.items ?? []);
       setReviewsMeta(res.meta);
     } catch (err) {
+      failedPage.current = targetPage;
       const msg =
         err instanceof ShopApiError ? err.message : "Could not load reviews.";
       setReviewsError(msg);
@@ -217,11 +249,13 @@ export function ProductDetailClient({
     }
   };
 
+  const { deliveryCharges, shopContact } = publicSettings;
+  const summary = initialReviews.summary;
+
   return (
-    <div className="space-y-12">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
-        {/* Left gallery: desktop fabric hover zoom + mobile fullscreen lightbox */}
-        <div className="lg:col-span-7">
+    <div className="space-y-16">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-12">
+        <div className="min-w-0 lg:col-span-7">
           <ProductImageMagnifier
             images={images}
             activeIdx={activeImageIdx}
@@ -231,88 +265,100 @@ export function ProductDetailClient({
           />
         </div>
 
-        {/* Right purchase panel */}
-        <div className="lg:col-span-5">
-          <div className="border border-border bg-white p-5 sm:p-7 space-y-5">
-            {product.category && (
-              <Link
-                href={`/shop?category=${encodeURIComponent(product.category.slug)}`}
-                className="inline-block text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground hover:underline"
-              >
-                {product.category.name}
-              </Link>
-            )}
-
-            <h1 className="text-2xl font-black tracking-tight uppercase sm:text-3xl">
-              {product.name}
-            </h1>
-
-            <div className="flex flex-wrap items-center gap-3 tabular-nums">
-              <span className="text-2xl font-black">
-                {formatBdtPaisa(activePrice)}
-              </span>
-              {product.compareAtPrice &&
-                product.compareAtPrice > activePrice && (
-                  <span className="text-base text-muted-foreground line-through">
-                    {formatBdtPaisa(product.compareAtPrice)}
-                  </span>
-                )}
-              {product.ratingSummary.count > 0 && (
-                <span className="ml-auto inline-flex items-center gap-1 text-xs font-bold">
-                  <Star className="size-3.5 fill-foreground" strokeWidth={1.9} />
-                  <span>{product.ratingSummary.average.toFixed(1)}</span>
-                  <span className="text-muted-foreground">
-                    ({product.ratingSummary.count})
-                  </span>
-                </span>
+        <div className="space-y-5 lg:sticky lg:top-24 lg:col-span-5">
+          <div className="space-y-6 rounded-2xl border border-black/15 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white sm:p-6">
+            <header className="space-y-3 border-b border-black/10 pb-5">
+              {product.category && (
+                <Link
+                  href={`/shop?category=${encodeURIComponent(product.category.slug)}`}
+                  prefetch={false}
+                  className="inline-block text-xs font-bold uppercase tracking-wider text-neutral-600 hover:text-black hover:underline"
+                >
+                  {product.category.name}
+                </Link>
               )}
-            </div>
-
-            {product.fabricGsm && (
-              <div className="border-y border-border py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Fabric: <span className="text-foreground">{product.fabricGsm}</span>
+              <h1 className="text-2xl font-black leading-tight tracking-tight text-balance text-black sm:text-3xl">
+                {product.name}
+              </h1>
+              {product.ratingSummary.count > 0 && (
+                <a
+                  href="#reviews"
+                  className="inline-flex items-center gap-2 text-sm hover:underline"
+                >
+                  <Stars rating={product.ratingSummary.average} />
+                  <span className="font-bold text-black">
+                    {product.ratingSummary.average.toFixed(1)}
+                  </span>
+                  <span className="text-neutral-600">
+                    ({product.ratingSummary.count} reviews)
+                  </span>
+                </a>
+              )}
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
+                <span className="text-3xl font-black text-black">
+                  {formatBdtPaisa(activePrice)}
+                </span>
+                {saving > 0 && (
+                  <>
+                    <span className="text-lg text-neutral-500 line-through">
+                      {formatBdtPaisa(product.compareAtPrice!)}
+                    </span>
+                    <span className="rounded-full bg-red-700 px-2.5 py-0.5 text-xs font-bold text-white">
+                      Save {formatBdtPaisa(saving)}
+                    </span>
+                  </>
+                )}
               </div>
-            )}
+              {product.fabricGsm && (
+                <p className="text-sm text-neutral-600">
+                  Fabric:{" "}
+                  <span className="font-bold text-black">
+                    {product.fabricGsm}
+                  </span>
+                </p>
+              )}
+            </header>
 
-            {/* Colour selection */}
             {uniqueColours.length > 0 && (
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider">
+                <p className="text-sm font-bold text-black">
                   Colour:{" "}
-                  <span className="text-muted-foreground">{selectedColour}</span>
+                  <span className="font-normal text-neutral-600">
+                    {selectedColour}
+                  </span>
                 </p>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-2.5 flex flex-wrap gap-2">
                   {uniqueColours.map((c) => (
                     <button
                       key={c.colour}
                       type="button"
+                      aria-pressed={selectedColour === c.colour}
                       onClick={() => handleColourChange(c.colour)}
                       className={cn(
-                        "inline-flex min-h-11 items-center gap-2 border px-3.5 text-xs font-bold uppercase transition-colors",
-                        selectedColour === c.colour
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-white hover:bg-muted",
+                        CHOICE,
+                        "inline-flex items-center gap-2 px-3.5",
+                        selectedColour === c.colour ? CHOSEN : UNCHOSEN,
                       )}
                     >
                       {c.hex && (
                         <span
-                          className="size-3.5 border border-border"
+                          aria-hidden="true"
+                          className="size-4 rounded-full border border-white/60 ring-1 ring-black/30"
                           style={{ backgroundColor: c.hex }}
                         />
                       )}
-                      <span>{c.colour}</span>
+                      {c.colour}
                     </button>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Size selection + Size Chart modal */}
             <div>
               <div className="flex items-center justify-between">
-                <p className="text-xs font-bold uppercase tracking-wider">
+                <p className="text-sm font-bold text-black">
                   Size:{" "}
-                  <span className="text-muted-foreground">
+                  <span className="font-normal text-neutral-600">
                     {selectedVariant?.size || "-"}
                   </span>
                 </p>
@@ -322,36 +368,37 @@ export function ProductDetailClient({
                       render={
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1.5 text-xs font-bold uppercase underline underline-offset-4 hover:text-muted-foreground"
+                          className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-black underline underline-offset-4"
                         >
-                          <Ruler className="size-3.5" strokeWidth={1.9} />
-                          <span>Size Chart</span>
+                          <Ruler className="size-4" />
+                          Size guide
                         </button>
                       }
                     />
-                    <DialogContent className="sm:max-w-lg">
+                    <DialogContent className="rounded-2xl bg-white sm:max-w-lg">
                       <DialogHeader>
-                        <DialogTitle className="uppercase tracking-wider">
-                          Size Guide — {product.name}
-                        </DialogTitle>
+                        <DialogTitle>Size guide: {product.name}</DialogTitle>
                       </DialogHeader>
-                      <div className="overflow-x-auto border border-border">
-                        <table className="w-full text-left text-xs">
-                          <thead className="border-b border-border bg-background font-bold uppercase">
+                      <div className="overflow-x-auto rounded-xl border border-black/15">
+                        <table className="w-full text-left text-sm tabular-nums">
+                          <thead className="bg-black text-white">
                             <tr>
-                              <th className="p-2.5">Size</th>
-                              <th className="p-2.5">Chest</th>
-                              <th className="p-2.5">Length</th>
-                              <th className="p-2.5">Shoulder</th>
+                              {["Size", "Chest", "Length", "Shoulder"].map(
+                                (h) => (
+                                  <th key={h} className="p-3">
+                                    {h}
+                                  </th>
+                                ),
+                              )}
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-border">
+                          <tbody className="divide-y divide-black/10">
                             {product.sizeChart.map((row) => (
                               <tr key={row.size}>
-                                <td className="p-2.5 font-bold">{row.size}</td>
-                                <td className="p-2.5">{row.chest || "-"}</td>
-                                <td className="p-2.5">{row.length || "-"}</td>
-                                <td className="p-2.5">{row.shoulder || "-"}</td>
+                                <td className="p-3 font-bold">{row.size}</td>
+                                <td className="p-3">{row.chest || "-"}</td>
+                                <td className="p-3">{row.length || "-"}</td>
+                                <td className="p-3">{row.shoulder || "-"}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -371,16 +418,15 @@ export function ProductDetailClient({
                       key={variant.id}
                       type="button"
                       disabled={soldOut}
+                      aria-pressed={active}
                       onClick={() => {
                         setPickedVariantId(variant.id);
                         setQty(1);
                       }}
                       className={cn(
-                        "min-h-11 border px-2 text-xs font-bold uppercase transition-colors",
-                        active
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-white hover:bg-muted",
-                        soldOut && "cursor-not-allowed opacity-40 line-through",
+                        CHOICE,
+                        active ? CHOSEN : UNCHOSEN,
+                        soldOut && "cursor-not-allowed line-through opacity-40",
                       )}
                     >
                       {variant.size}
@@ -390,100 +436,127 @@ export function ProductDetailClient({
               </div>
 
               {selectedVariant && (
-                <p className="mt-2 text-xs font-semibold text-muted-foreground">
-                  {selectedVariant.stockQty <= 0
-                    ? "Out of stock"
-                    : selectedVariant.stockQty <=
-                        selectedVariant.lowStockThreshold
-                      ? `Only ${selectedVariant.stockQty} left in stock`
-                      : "In stock · Ready to dispatch"}
-                </p>
+                <div className="mt-3 flex items-center gap-2 text-sm font-bold">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "size-2.5 rounded-full",
+                      !inStock
+                        ? "bg-rose-600"
+                        : lowStock
+                          ? "bg-amber-600"
+                          : "bg-emerald-600",
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      !inStock
+                        ? "text-rose-700"
+                        : lowStock
+                          ? "text-amber-800"
+                          : "text-emerald-800",
+                    )}
+                  >
+                    {!inStock
+                      ? "Out of Stock"
+                      : lowStock
+                        ? `Only ${selectedVariant.stockQty} left`
+                        : `In Stock: ${selectedVariant.stockQty} pcs`}
+                  </span>
+                </div>
               )}
             </div>
 
-            {/* Quantity + Actions */}
-            <div className="space-y-3 pt-1">
-              <div className="flex items-center gap-3">
-                <div className="inline-flex items-center border border-neutral-300">
+            <div ref={ctaContainerRef} className="space-y-2.5">
+              <div className="flex gap-2.5">
+                <div className="inline-flex shrink-0 items-center rounded-xl border border-black/25 bg-white">
                   <button
                     type="button"
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    disabled={!inStock || qty <= 1}
                     aria-label="Decrease quantity"
-                    className="inline-flex size-11 items-center justify-center hover:bg-muted"
+                    className="inline-flex size-12 items-center justify-center text-black disabled:opacity-30"
                   >
-                    <Minus className="size-4" strokeWidth={1.9} />
+                    <Minus className="size-4" />
                   </button>
-                  <span className="w-10 text-center text-sm font-bold tabular-nums">
-                    {qty}
+                  <span
+                    aria-live="polite"
+                    className="w-8 text-center text-sm font-bold text-black tabular-nums"
+                  >
+                    {inStock ? qty : 0}
                   </span>
                   <button
                     type="button"
                     onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
                     disabled={!inStock || qty >= maxQty}
                     aria-label="Increase quantity"
-                    className="inline-flex size-11 items-center justify-center hover:bg-muted disabled:opacity-40"
+                    className="inline-flex size-12 items-center justify-center text-black disabled:opacity-30"
                   >
-                    <Plus className="size-4" strokeWidth={1.9} />
+                    <Plus className="size-4" />
                   </button>
                 </div>
+                <button
+                  type="button"
+                  disabled={!inStock}
+                  onClick={() => handleAddToCart(false)}
+                  className={cn(
+                    ACTION,
+                    "flex-1 bg-white text-black hover:bg-black hover:text-white",
+                  )}
+                >
+                  <ShoppingBag className="size-4" />
+                  Add to Cart
+                </button>
               </div>
-
-              <div ref={ctaContainerRef} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div className="p-[2px] border border-neutral-300">
-                  <button
-                    type="button"
-                    disabled={!inStock}
-                    onClick={() => handleAddToCart(false)}
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-none border-[1.5px] border-black bg-white px-4 text-xs font-extrabold uppercase tracking-[0.14em] text-black transition-colors duration-200 hover:bg-black hover:text-white active:scale-[0.99] disabled:opacity-50"
-                  >
-                    <ShoppingBag className="size-4" strokeWidth={1.9} />
-                    <span>Add to Cart</span>
-                  </button>
-                </div>
-                <div className="p-[2px] border border-neutral-300 hover:border-black transition-colors">
-                  <button
-                    type="button"
-                    disabled={!inStock}
-                    onClick={() => handleAddToCart(true)}
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-none border-[1.5px] border-black bg-black px-4 text-xs font-extrabold uppercase tracking-[0.16em] text-white transition-colors duration-200 hover:bg-white hover:text-black active:scale-[0.99] disabled:opacity-50"
-                  >
-                    <span>{inStock ? "ORDER NOW" : "Sold Out"}</span>
-                  </button>
-                </div>
-              </div>
+              <button
+                type="button"
+                disabled={!inStock}
+                onClick={() => handleAddToCart(true)}
+                className={cn(
+                  ACTION,
+                  "w-full bg-black text-white hover:bg-white hover:text-black",
+                )}
+              >
+                {inStock ? "ORDER NOW" : "Out of Stock"}
+              </button>
             </div>
 
-            {product.description && (
-              <p className="border-t border-border pt-4 text-sm leading-relaxed text-foreground">
-                {product.description}
-              </p>
-            )}
+            <ul className="grid gap-3 rounded-xl border border-black/15 bg-neutral-50/70 p-4 text-sm text-neutral-700">
+              <li className="flex gap-3">
+                <Truck className="mt-0.5 size-4 shrink-0 text-black" />
+                <span>
+                  Inside Dhaka {formatBdtPaisa(deliveryCharges.insideDhakaPaisa)}{" "}
+                  (24–48h), outside Dhaka{" "}
+                  {formatBdtPaisa(deliveryCharges.outsideDhakaPaisa)} (3–5 days)
+                </span>
+              </li>
+              <li className="flex gap-3">
+                <Wallet className="mt-0.5 size-4 shrink-0 text-black" />
+                <span>Cash on Delivery or bKash Manual</span>
+              </li>
+              <li className="flex gap-3">
+                <Repeat className="mt-0.5 size-4 shrink-0 text-black" />
+                <span>7-day size exchange</span>
+              </li>
+            </ul>
 
-            <Accordion className="border-t border-border">
-              <AccordionItem value="delivery">
-                <AccordionTrigger>Delivery &amp; Payment</AccordionTrigger>
-                <AccordionContent>
-                  <p>
-                    Cash on Delivery and bKash Manual accepted. Inside Dhaka:{" "}
-                    {formatBdtPaisa(
-                      publicSettings.deliveryCharges.insideDhakaPaisa,
-                    )}{" "}
-                    (24–48h). Outside Dhaka:{" "}
-                    {formatBdtPaisa(
-                      publicSettings.deliveryCharges.outsideDhakaPaisa,
-                    )}{" "}
-                    (3–5 days).
-                  </p>
-                </AccordionContent>
-              </AccordionItem>
+            <Accordion className="border-t border-black/10">
+              {product.description && (
+                <AccordionItem value="details">
+                  <AccordionTrigger>Product details</AccordionTrigger>
+                  <AccordionContent>
+                    <p className="whitespace-pre-line leading-relaxed text-neutral-700">
+                      {product.description}
+                    </p>
+                  </AccordionContent>
+                </AccordionItem>
+              )}
               <AccordionItem value="returns">
-                <AccordionTrigger>7-Day Size Exchange</AccordionTrigger>
+                <AccordionTrigger>Exchange policy</AccordionTrigger>
                 <AccordionContent>
-                  <p>
-                    Unused items with original tags can be exchanged within 7
-                    days of delivery. Call{" "}
-                    {publicSettings.shopContact.hotline} or request from your
-                    account.
+                  <p className="text-neutral-700">
+                    Unused items with original tags can be exchanged within 7 days
+                    of delivery. Call {shopContact.hotline} for quick support.
                   </p>
                 </AccordionContent>
               </AccordionItem>
@@ -492,140 +565,187 @@ export function ProductDetailClient({
         </div>
       </div>
 
-      {/* Customer Reviews */}
-      <section className="border border-border bg-white p-5 sm:p-8">
-        <div className="flex flex-col gap-2 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-xl font-black uppercase tracking-tight">
-              Customer Reviews ({initialReviews.summary.count})
-            </h2>
-            {initialReviews.summary.count > 0 && (
-              <p className="mt-1 text-xs font-semibold text-muted-foreground">
-                Average rating {initialReviews.summary.average.toFixed(1)} / 5
+      <section
+        id="reviews"
+        className="grid scroll-mt-24 gap-8 border-t border-black/15 pt-10 lg:grid-cols-12 lg:gap-12"
+      >
+        <div className="space-y-3 lg:col-span-4">
+          <h2 className="text-2xl font-black tracking-tight sm:text-3xl">
+            Customer reviews
+          </h2>
+          {summary.count > 0 && (
+            <>
+              <p className="text-6xl font-black tabular-nums">
+                {summary.average.toFixed(1)}
               </p>
-            )}
-          </div>
+              <Stars rating={summary.average} />
+              <p className="text-sm text-muted-foreground">
+                Based on {summary.count} reviews
+              </p>
+            </>
+          )}
         </div>
 
-        <div className="mt-6 space-y-4">
-            {reviewsError && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border border-destructive/40 bg-destructive/5 p-3 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-destructive">
-                  <AlertCircle className="size-4" strokeWidth={1.9} />
-                  {reviewsError}
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void loadReviewsPage(reviewsMeta.page)}
-                >
-                  <RefreshCw className="size-3.5" strokeWidth={1.9} />
-                  <span>Retry</span>
-                </Button>
-              </div>
-            )}
+        <div className="space-y-4 lg:col-span-8">
+          {reviewsError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/50 p-3 text-sm"
+            >
+              <span className="inline-flex items-center gap-2 font-semibold text-destructive">
+                <AlertCircle className="size-4" />
+                {reviewsError}
+              </span>
+              <button
+                type="button"
+                className="inline-flex min-h-10 items-center gap-1.5 font-bold underline underline-offset-4"
+                onClick={() => void loadReviewsPage(failedPage.current)}
+              >
+                <RefreshCw className="size-3.5" />
+                Retry
+              </button>
+            </div>
+          )}
 
-            {reviewsLoading ? (
-              <div className="flex items-center justify-center border border-border bg-background/40 py-10 text-xs font-semibold text-muted-foreground gap-2">
-                <Loader2 className="size-4 animate-spin" strokeWidth={2} />
-                <span>Loading reviews...</span>
-              </div>
-            ) : reviewsList.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No published reviews yet for this product.
-              </p>
-            ) : (
-              reviewsList.map((rev) => (
+          {reviewsLoading ? (
+            <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              Loading reviews...
+            </div>
+          ) : reviewsList.length === 0 ? (
+            <div className="rounded-2xl border border-black/15 bg-white p-6 text-sm text-neutral-600 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white">
+              No published reviews yet for this product.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {reviewsList.map((rev) => (
                 <article
                   key={rev.id}
-                  className="border border-border bg-background/40 p-4 space-y-2"
+                  className="space-y-2 rounded-2xl border border-black/15 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star
-                          key={i}
-                          className={cn(
-                            "size-3.5",
-                            i < rev.rating
-                              ? "fill-foreground text-foreground"
-                              : "text-muted-foreground/40",
-                          )}
-                          strokeWidth={1.9}
-                        />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Stars rating={rev.rating} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {rev.source && rev.source !== "website" && (
+                        <span className="rounded-full border border-black/15 bg-neutral-50 px-2.5 py-0.5 text-[11px] font-bold uppercase text-neutral-700">
+                          {rev.source}
+                        </span>
+                      )}
+                      {rev.isVerifiedPurchase && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                          <CheckCircle2 className="size-3.5" />
+                          Verified buyer
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <p className="leading-relaxed text-black">{rev.text}</p>
+                  {rev.imageUrls && rev.imageUrls.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {rev.imageUrls.map((imgUrl, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setLightboxImage(imgUrl)}
+                          className="relative size-16 overflow-hidden rounded-lg border border-black/15 bg-neutral-50 transition-transform hover:scale-[1.03]"
+                        >
+                          <ShopImage
+                            src={imgUrl}
+                            alt={`Customer photo ${idx + 1}`}
+                            fill
+                            quality={65}
+                            sizes="64px"
+                            className="object-cover"
+                          />
+                        </button>
                       ))}
                     </div>
-                    {rev.isVerifiedPurchase && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase text-success">
-                        <CheckCircle2 className="size-3.5" strokeWidth={2} />
-                        Verified Buyer
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm leading-relaxed">{rev.text}</p>
-                  <p className="text-xs font-bold text-muted-foreground">
-                    {rev.reviewerName} ·{" "}
-                    {new Date(rev.createdAt).toLocaleDateString("en-GB")}
+                  )}
+                  <p className="text-xs text-neutral-600">
+                    {rev.reviewerName}
+                    {rev.customerCity ? ` · ${rev.customerCity}` : ""} ·{" "}
+                    {new Date(rev.reviewedAt || rev.createdAt).toLocaleDateString("en-GB")}
                   </p>
                 </article>
-              ))
-            )}
+              ))}
+            </div>
+          )}
 
-            <Pagination
-              page={reviewsMeta.page}
-              limit={reviewsMeta.limit}
-              total={reviewsMeta.total}
-              totalPages={reviewsMeta.totalPages}
-              onPageChange={(targetPage) => void loadReviewsPage(targetPage)}
-            />
+          <Pagination
+            page={reviewsMeta.page}
+            limit={reviewsMeta.limit}
+            total={reviewsMeta.total}
+            totalPages={reviewsMeta.totalPages}
+            onPageChange={(targetPage) => void loadReviewsPage(targetPage)}
+          />
         </div>
       </section>
 
-      {/* Sticky Add-to-Cart Bar */}
+      <Dialog
+        open={Boolean(lightboxImage)}
+        onOpenChange={(open) => {
+          if (!open) setLightboxImage(null);
+        }}
+      >
+        <DialogContent className="rounded-2xl border border-black/15 bg-white p-3 sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold text-black">
+              Customer Review Photo
+            </DialogTitle>
+          </DialogHeader>
+          {lightboxImage && (
+            <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
+              <ShopImage
+                src={lightboxImage}
+                alt="Customer review photo preview"
+                fill
+                sizes="500px"
+                className="object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       {showStickyBar && (
         <div
           role="region"
           aria-label="Quick add bar"
-          className="fixed inset-x-0 bottom-16 lg:bottom-0 z-40 border-t border-border bg-white/95 backdrop-blur-md"
+          className="no-print fixed inset-x-0 bottom-14 z-40 border-t border-black/15 bg-white/95 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.18)] backdrop-blur-md md:bottom-0"
         >
           <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="relative size-11 shrink-0 border border-border bg-background overflow-hidden">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="relative size-12 shrink-0 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
                 <ShopImage
                   src={images[0]?.url ?? null}
                   alt={product.name}
                   fill
-                  sizes="44px"
+                  quality={65}
+                  sizes="48px"
                   className="object-cover object-top"
                 />
               </div>
               <div className="min-w-0">
-                <p className="truncate text-xs sm:text-sm font-bold uppercase">
-                  {product.name}
+                <p className="truncate text-sm font-bold text-black">{product.name}</p>
+                <p className="truncate text-xs text-neutral-600 tabular-nums">
+                  <strong className="text-black">{formatBdtPaisa(activePrice)}</strong>
+                  {selectedVariant &&
+                    ` · ${selectedVariant.size} · ${selectedVariant.colour}`}
                 </p>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                  <strong className="text-foreground">
-                    {formatBdtPaisa(activePrice)}
-                  </strong>
-                  {selectedVariant && (
-                    <span>
-                      · Size {selectedVariant.size} ({selectedVariant.colour})
-                    </span>
-                  )}
-                </div>
               </div>
             </div>
-
-            <Button
+            <button
               type="button"
               disabled={!inStock}
               onClick={() => handleAddToCart(false)}
-              className="shrink-0"
+              className={cn(
+                ACTION,
+                "min-h-11 shrink-0 bg-black text-white hover:bg-white hover:text-black",
+              )}
             >
-              <ShoppingBag className="size-4" strokeWidth={1.9} />
-              <span>{inStock ? "Add to Cart" : "Sold Out"}</span>
-            </Button>
+              <ShoppingBag className="size-4" />
+              {inStock ? "Add to Cart" : "Out of Stock"}
+            </button>
           </div>
         </div>
       )}

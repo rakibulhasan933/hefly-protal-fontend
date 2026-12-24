@@ -132,7 +132,7 @@ export function AiAssistant({ enabled }: { enabled: boolean }) {
         onClick={() => setOpen((prev) => !prev)}
         aria-label={open ? "Close AI shopping assistant" : "Open AI shopping assistant"}
         aria-expanded={open}
-        className="fixed left-4 bottom-20 z-30 inline-flex h-12 min-w-12 items-center justify-center gap-2 border border-primary bg-primary px-3.5 sm:px-4 text-xs font-bold uppercase tracking-wider text-primary-foreground transition-colors hover:bg-primary/90 md:bottom-6"
+        className="no-print fixed left-4 bottom-20 z-30 inline-flex h-12 min-w-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-black bg-black px-3.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg transition-colors hover:bg-white hover:text-black sm:px-4 md:bottom-6"
       >
         <Sparkles className="size-4 shrink-0" strokeWidth={1.9} />
         <span className="hidden sm:inline">AI Help</span>
@@ -142,12 +142,12 @@ export function AiAssistant({ enabled }: { enabled: boolean }) {
         <div
           role="dialog"
           aria-label="Hefly AI shopping assistant"
-          className="fixed left-3 right-3 bottom-34 z-50 flex max-h-[min(70vh,520px)] flex-col border border-foreground bg-white sm:left-4 sm:right-auto sm:w-[390px] md:bottom-20"
+          className="no-print fixed left-3 right-3 bottom-34 z-50 flex max-h-[min(70vh,520px)] flex-col overflow-hidden rounded-2xl border border-black/20 bg-white shadow-2xl ring-1 ring-inset ring-white sm:left-4 sm:right-auto sm:w-[390px] md:bottom-20"
         >
           {/* Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-border bg-background/60 px-3.5 py-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="inline-flex size-9 shrink-0 items-center justify-center bg-primary text-xs font-extrabold uppercase text-primary-foreground">
+          <div className="flex items-center justify-between gap-2 border-b border-black/15 bg-[#cde3fe]/60 px-3.5 py-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-black text-xs font-extrabold uppercase text-white">
                 AI
               </span>
               <div className="min-w-0">
@@ -186,10 +186,10 @@ export function AiAssistant({ enabled }: { enabled: boolean }) {
               >
                 <div
                   className={cn(
-                    "max-w-[88%] px-3 py-2 text-xs leading-relaxed",
+                    "max-w-[88%] rounded-xl px-3 py-2 text-xs leading-relaxed",
                     msg.role === "user"
-                      ? "bg-primary text-primary-foreground font-medium"
-                      : "border border-border bg-background/40 text-foreground",
+                      ? "bg-black font-medium text-white"
+                      : "border border-black/15 bg-[#cde3fe]/35 text-black",
                   )}
                 >
                   {msg.content}
@@ -201,15 +201,17 @@ export function AiAssistant({ enabled }: { enabled: boolean }) {
                       <Link
                         key={prod.id}
                         href={`/product/${prod.slug}`}
+                        prefetch={false}
                         onClick={() => setOpen(false)}
-                        className="flex min-h-14 items-center gap-2.5 border border-border bg-white p-2 transition-colors hover:border-foreground"
+                        className="flex min-h-14 items-center gap-2.5 rounded-xl border border-black/15 bg-white p-2 transition-colors hover:border-black"
                       >
-                        <div className="relative h-12 w-10 shrink-0 border border-border bg-background overflow-hidden">
+                        <div className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
                           {prod.primaryImageUrl ? (
                             <Image
                               src={prod.primaryImageUrl}
                               alt={prod.primaryImageAlt || prod.name}
                               fill
+                              quality={75}
                               sizes="40px"
                               className="object-cover"
                             />
@@ -253,14 +255,14 @@ export function AiAssistant({ enabled }: { enabled: boolean }) {
           </div>
 
           {/* Quick Prompts */}
-          <div className="flex flex-wrap gap-1.5 border-t border-border bg-white px-3 pt-2.5 pb-2">
+          <div className="flex flex-wrap gap-1.5 border-t border-black/10 bg-white px-3 pt-2.5 pb-2">
             {QUICK_PROMPTS.map((prompt) => (
               <button
                 key={prompt}
                 type="button"
                 disabled={sending}
                 onClick={() => void sendMessage(prompt)}
-                className="min-h-8 border border-border bg-background/30 px-2.5 text-[11px] font-bold text-foreground transition-colors hover:border-foreground hover:bg-background disabled:opacity-50"
+                className="min-h-8 rounded-full border border-black/15 bg-[#cde3fe]/30 px-2.5 text-[11px] font-bold text-black transition-colors hover:border-black hover:bg-black hover:text-white disabled:opacity-50"
               >
                 {prompt}
               </button>

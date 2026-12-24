@@ -26,13 +26,13 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
-  --radius-3xl: 0px;
-  --radius-4xl: 0px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 24px;
 }
 
 :root {
@@ -40,42 +40,43 @@
   --brand: #000000;
   --surface: #ffffff;
   --text: #111111;
-  --text-muted: #57626d;
+  --text-muted: #46515c;
   --danger: #b91c1c;
   --success: #166534;
 
   --background: #cde3fe;
-  --foreground: #111111;
-  --card: #cde3fe;
-  --card-foreground: #111111;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
   --popover: #ffffff;
-  --popover-foreground: #111111;
+  --popover-foreground: #000000;
   --primary: #000000;
   --primary-foreground: #ffffff;
   --secondary: #cde3fe;
-  --secondary-foreground: #111111;
-  --muted: #dcebff;
-  --muted-foreground: #57626d;
-  --accent: #dcebff;
-  --accent-foreground: #111111;
+  --secondary-foreground: #000000;
+  --muted: #eef5ff;
+  --muted-foreground: #46515c;
+  --accent: #e4effe;
+  --accent-foreground: #000000;
   --destructive: #b91c1c;
-  --border: #9db8dc;
-  --input: #9db8dc;
+  --border: rgba(0, 0, 0, 0.15);
+  --input: rgba(0, 0, 0, 0.18);
   --ring: #000000;
-  --radius: 0px;
+  --radius: 12px;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    border-radius: 0px;
   }
   html {
     @apply font-sans;
+    background-color: #cde3fe;
     overflow-x: clip;
   }
   body {
-    @apply bg-background text-foreground;
+    background-color: #cde3fe;
+    color: var(--foreground);
     overflow-x: clip;
   }
   :focus-visible {
@@ -88,64 +89,54 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Same-picture hover highlight only (no image swap, design-system.md §7.2 & §11) */
-.hefly-card-media {
-  position: relative;
-  overflow: hidden;
-  background-color: var(--bg);
+/* Elevated white card over #cde3fe canvas */
+.hefly-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.1);
+  --tw-ring-inset: inset;
+  --tw-ring-color: #ffffff;
+  border-radius: 1rem;
 }
 
-.hefly-card-media img {
-  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease;
-}
-
-.hefly-card-media::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border: 0px solid rgba(255, 255, 255, 0.85);
-  transition: border-width 0.3s ease;
-}
-
-.hefly-card-shine {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    115deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.28) 50%,
-    transparent 70%
-  );
-  transform: translateX(-120%);
-  transition: transform 0.65s ease;
+.hefly-card-interactive {
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.3s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .hefly-product-card {
-    transition: box-shadow 0.35s ease, transform 0.35s ease;
-  }
-  .hefly-product-card:hover {
-    box-shadow: 0 14px 32px rgba(17, 17, 17, 0.12);
+  .hefly-card-interactive:hover {
+    border-color: #000000;
+    box-shadow: 0 16px 34px -12px rgba(0, 0, 0, 0.18);
     transform: translateY(-2px);
   }
+}
+
+/* Same-picture hover highlight */
+.hefly-card-media {
+  position: relative;
+  overflow: hidden;
+  background-color: #fafafa;
+}
+
+.hefly-card-media img {
+  transition:
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.45s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
   .hefly-product-card:hover .hefly-card-media img {
     transform: scale(1.045);
-    filter: brightness(1.04) contrast(1.03);
-  }
-  .hefly-product-card:hover .hefly-card-media::after {
-    border-width: 6px;
-  }
-  .hefly-product-card:hover .hefly-card-shine {
-    transform: translateX(120%);
+    filter: brightness(1.03) contrast(1.02);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hefly-card-media img,
-  .hefly-card-media::after,
-  .hefly-card-shine,
+  .hefly-card-interactive,
   .hefly-product-card {
     transition: none !important;
     transform: none !important;
@@ -184,4 +175,48 @@
 
 ::view-transition-group(.vt-morph) {
   animation-duration: var(--vt-move);
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html,
+  body,
+  main,
+  #__next {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .exec-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+  .exec-table th,
+  .exec-table td {
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+    vertical-align: top;
+  }
+  .exec-table thead {
+    display: table-header-group;
+  }
+  .exec-table tr,
+  .exec-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }

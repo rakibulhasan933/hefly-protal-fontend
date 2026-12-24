@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, Bodoni_Moda, Cormorant_Garamond } from "next/font/google";
+import { Archivo, Cormorant_Garamond } from "next/font/google";
 import { Footer } from "@/components/layout/footer";
 import { AiAssistantLoader } from "@/components/layout/ai-assistant-loader";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
@@ -10,12 +10,6 @@ import { TrackingScripts } from "@/components/providers/tracking-scripts";
 import { fetchPublicCategories, fetchPublicSettings } from "@/lib/api";
 import "./globals.css";
 
-const brandFont = Bodoni_Moda({
-  variable: "--font-brand",
-  subsets: ["latin"],
-  weight: ["600", "700"],
-  display: "swap",
-});
 const archivo = Archivo({
   variable: "--font-sans",
   subsets: ["latin"],
@@ -31,20 +25,39 @@ const cormorantGaramond = Cormorant_Garamond({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const publicSettings = await fetchPublicSettings();
+  const publicSettings = await fetchPublicSettings({ revalidate: 10 });
   const siteVerification =
     publicSettings.tracking?.googleSiteVerification?.trim() || undefined;
+  const siteName =
+    publicSettings.brand?.siteName?.trim() ||
+    publicSettings.shopContact.brandName ||
+    "HeFly";
+  const tagline =
+    publicSettings.brand?.siteTagline?.trim() ||
+    "Premium clothing in Bangladesh. Cash on Delivery and fast nationwide delivery.";
+  const faviconUrl =
+    publicSettings.brand?.faviconUrl?.trim() || "/brand/favicon-32.png";
+  const ogImageUrl =
+    publicSettings.brand?.ogImageUrl?.trim() || "/brand/social-1080.png";
 
   return {
     title: {
-      default: "Hefly — Premium Clothing",
-      template: "%s | Hefly",
+      default: `${siteName} — Premium Clothing`,
+      template: `%s | ${siteName}`,
     },
-    description:
-      "Premium clothing in Bangladesh. Cash on Delivery and fast nationwide delivery.",
+    description: tagline,
     metadataBase: new URL(
       process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
     ),
+    icons: {
+      icon: faviconUrl,
+      apple: "/brand/icon-192.png",
+    },
+    openGraph: {
+      title: `${siteName} — Premium Clothing`,
+      description: tagline,
+      images: [{ url: ogImageUrl }],
+    },
     ...(siteVerification ? { verification: { google: siteVerification } } : {}),
   };
 }
@@ -55,29 +68,35 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const [publicSettings, categories] = await Promise.all([
-    fetchPublicSettings(),
+    fetchPublicSettings({ revalidate: 10 }),
     fetchPublicCategories(),
   ]);
+
+  const brandName =
+    publicSettings.brand?.siteName || publicSettings.shopContact.brandName;
 
   return (
     <html
       lang="en"
-      className={`${archivo.variable} ${brandFont.variable} h-full antialiased`}
+      className={`${archivo.variable} ${cormorantGaramond.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-background text-foreground font-sans">
+      <body className="min-h-full flex flex-col bg-[#cde3fe] text-black font-sans">
         <AppProviders publicSettings={publicSettings}>
           <Navbar
             categories={categories}
-            brandName={publicSettings.shopContact.brandName}
+            brandName={brandName}
+            brand={publicSettings.brand}
           />
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 bg-[#cde3fe]">{children}</main>
           <Footer publicSettings={publicSettings} categories={categories} />
           <MobileBottomNav />
-          <AiAssistantLoader enabled={publicSettings.aiAssistantEnabled} />
-          <WhatsappFab
-            whatsappNumber={publicSettings.shopContact.whatsappNumber}
-            whatsappUrl={publicSettings.shopContact.whatsappUrl}
-          />
+          <div className="no-print">
+            <AiAssistantLoader enabled={publicSettings.aiAssistantEnabled} />
+            <WhatsappFab
+              whatsappNumber={publicSettings.shopContact.whatsappNumber}
+              whatsappUrl={publicSettings.shopContact.whatsappUrl}
+            />
+          </div>
           <TrackingScripts tracking={publicSettings.tracking} />
         </AppProviders>
       </body>

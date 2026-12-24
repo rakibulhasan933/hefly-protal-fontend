@@ -9,7 +9,7 @@ import type {
 } from "@/lib/contracts";
 
 export function RecommendedProducts({
-  title = "Recommended For You",
+  title = "You may also like",
   productSlug,
   initialItems = [],
   limit = 4,
@@ -19,7 +19,8 @@ export function RecommendedProducts({
   initialItems?: ProductCardDto[];
   limit?: number;
 }) {
-  const [items, setItems] = React.useState<ProductCardDto[]>(initialItems);
+  const [fetched, setFetched] = React.useState<ProductCardDto[]>([]);
+  const items = initialItems.length > 0 ? initialItems : fetched;
 
   React.useEffect(() => {
     if (initialItems.length > 0) return;
@@ -33,9 +34,7 @@ export function RecommendedProducts({
       `/ai/recommendations?${qs.toString()}`,
     )
       .then((res) => {
-        if (active && Array.isArray(res.items) && res.items.length > 0) {
-          setItems(res.items);
-        }
+        if (active && Array.isArray(res.items)) setFetched(res.items);
       })
       .catch(() => null);
 
@@ -47,13 +46,11 @@ export function RecommendedProducts({
   if (items.length === 0) return null;
 
   return (
-    <section>
-      <div className="border-b border-border pb-3">
-        <h2 className="text-xl font-black uppercase tracking-tight">
-          {title}
-        </h2>
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+    <section className="border-t border-black/15 pt-10">
+      <h2 className="mb-6 text-2xl font-black tracking-tight sm:text-3xl">
+        {title}
+      </h2>
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         {items.map((item) => (
           <ProductCard key={item.id} product={item} />
         ))}

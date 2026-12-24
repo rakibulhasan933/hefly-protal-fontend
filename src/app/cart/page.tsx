@@ -13,29 +13,15 @@ export default async function CartPage() {
     fetchPublicSettings(),
     fetchAiRecommendations(undefined, 4),
   ]);
-
   return (
-    <div className="mx-auto max-w-[1320px] px-3 py-6 sm:px-5 sm:py-8 space-y-12">
+    <div className="mx-auto max-w-[1320px] space-y-16 px-3 pt-8 pb-16 sm:px-5 sm:pt-12">
       <div>
-        <div className="border-b border-border pb-4">
-          <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-            Bag
-          </p>
-          <h1 className="mt-1 text-2xl font-black tracking-tight uppercase sm:text-3xl">
-            Your Shopping Cart
-          </h1>
-        </div>
-
-        <div className="mt-6">
-          <CartClient publicSettings={publicSettings} />
-        </div>
+        <h1 className="mb-8 text-3xl font-black tracking-tight sm:text-5xl">
+          Your cart
+        </h1>
+        <CartClient publicSettings={publicSettings} />
       </div>
-
-      <RecommendedProducts
-        title="Recommended For You"
-        initialItems={aiRecs.items}
-        limit={4}
-      />
+      <RecommendedProducts initialItems={aiRecs.items} limit={4} />
     </div>
   );
 }

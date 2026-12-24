@@ -126,82 +126,84 @@ export function ProductImageMagnifier({
   return (
     <div className="space-y-3">
       {/* Primary Gallery Frame */}
-      <div
-        ref={frameRef}
-        onPointerEnter={(e) => {
-          if (e.pointerType === "mouse" && activeImg) setHovering(true);
-        }}
-        onPointerMove={handlePointerMove}
-        onPointerLeave={() => setHovering(false)}
-        onClick={(e) => {
-          // On touch/coarse pointers or direct tap, open fullscreen lightbox
-          if (window.matchMedia("(hover: none)").matches || e.detail === 1) {
-            openLightbox();
-          }
-        }}
-        className="relative aspect-[4/5] w-full cursor-zoom-in border border-border bg-white overflow-hidden select-none"
-      >
-        <ShopImage
-          src={activeImg?.url ?? null}
-          alt={activeImg?.alt || productName}
-          fill
-          priority
-          sizes="(max-width: 1024px) 100vw, 55vw"
-          className="object-cover object-top"
-        />
-
-        {/* Desktop fine-pointer magnifying loupe */}
-        {activeImg && (
-          <div
-            ref={loupeRef}
-            aria-hidden="true"
-            style={{
-              width: `${LOUPE_SIZE}px`,
-              height: `${LOUPE_SIZE}px`,
-              backgroundImage: `url("${activeImg.url}")`,
-              backgroundRepeat: "no-repeat",
-            }}
-            className={cn(
-              "pointer-events-none absolute top-0 left-0 z-20 hidden border-2 border-primary bg-white transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:block",
-              hovering ? "opacity-100" : "opacity-0",
-            )}
-          />
-        )}
-
-        {/* Discount badge */}
-        {discountPercent > 0 && (
-          <span className="pointer-events-none absolute top-3 left-3 z-10 bg-primary px-2.5 py-1 text-xs font-extrabold text-primary-foreground tabular-nums">
-            -{discountPercent}%
-          </span>
-        )}
-
-        {/* Subtle desktop fabric inspect prompt */}
-        {activeImg && (
-          <span
-            className={cn(
-              "pointer-events-none absolute bottom-3 left-3 z-10 hidden items-center gap-1.5 border border-border bg-white/95 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-foreground transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:inline-flex",
-              hovering && "opacity-0",
-            )}
-          >
-            <ZoomIn className="size-3.5" strokeWidth={2} />
-            <span>Hover to inspect fabric</span>
-          </span>
-        )}
-
-        {/* Mobile & desktop fullscreen expand button */}
-        {activeImg && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
+      <div className="rounded-2xl border border-black/15 bg-white p-2 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white">
+        <div
+          ref={frameRef}
+          onPointerEnter={(e) => {
+            if (e.pointerType === "mouse" && activeImg) setHovering(true);
+          }}
+          onPointerMove={handlePointerMove}
+          onPointerLeave={() => setHovering(false)}
+          onClick={(e) => {
+            if (window.matchMedia("(hover: none)").matches || e.detail === 1) {
               openLightbox();
-            }}
-            aria-label="Open fullscreen image viewer"
-            className="absolute bottom-3 right-3 z-10 inline-flex size-11 items-center justify-center border border-border bg-white/95 text-foreground transition-colors hover:bg-muted"
-          >
-            <Maximize2 className="size-4" strokeWidth={1.9} />
-          </button>
-        )}
+            }
+          }}
+          className="relative aspect-[4/5] w-full cursor-zoom-in overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50 select-none"
+        >
+          <ShopImage
+            src={activeImg?.url ?? null}
+            alt={activeImg?.alt || productName}
+            fill
+            quality={85}
+            priority
+            sizes="(max-width: 1024px) 95vw, 52vw"
+            className="object-cover object-top"
+          />
+
+          {/* Desktop fine-pointer glass fabric hover magnifier */}
+          {activeImg && (
+            <div
+              ref={loupeRef}
+              aria-hidden="true"
+              style={{
+                width: `${LOUPE_SIZE}px`,
+                height: `${LOUPE_SIZE}px`,
+                backgroundImage: `url("${activeImg.url}")`,
+                backgroundRepeat: "no-repeat",
+              }}
+              className={cn(
+                "pointer-events-none absolute top-0 left-0 z-20 hidden rounded-2xl border-2 border-black bg-white shadow-2xl transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:block",
+                hovering ? "opacity-100" : "opacity-0",
+              )}
+            />
+          )}
+
+          {/* Discount badge */}
+          {discountPercent > 0 && (
+            <span className="pointer-events-none absolute top-3 left-3 z-10 rounded-full bg-red-700 px-2.5 py-1 text-xs font-extrabold text-white tabular-nums">
+              -{discountPercent}%
+            </span>
+          )}
+
+          {/* Subtle desktop fabric inspect prompt */}
+          {activeImg && (
+            <span
+              className={cn(
+                "pointer-events-none absolute bottom-3 left-3 z-10 hidden items-center gap-1.5 rounded-full border border-black/15 bg-white/95 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-black shadow-xs transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:inline-flex",
+                hovering && "opacity-0",
+              )}
+            >
+              <ZoomIn className="size-3.5" strokeWidth={2} />
+              <span>Hover to inspect fabric</span>
+            </span>
+          )}
+
+          {/* Mobile & desktop fullscreen expand button */}
+          {activeImg && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                openLightbox();
+              }}
+              aria-label="Open fullscreen image viewer"
+              className="absolute right-3 bottom-3 z-10 inline-flex size-11 items-center justify-center rounded-xl border border-black/15 bg-white/95 text-black shadow-xs transition-colors hover:border-black hover:bg-black hover:text-white"
+            >
+              <Maximize2 className="size-4" strokeWidth={1.9} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Thumbnails */}
@@ -215,18 +217,19 @@ export function ProductImageMagnifier({
               aria-label={`View image ${idx + 1}`}
               aria-pressed={idx === activeIdx}
               className={cn(
-                "relative aspect-square border bg-white overflow-hidden touch-manipulation",
+                "relative aspect-square overflow-hidden rounded-lg bg-white p-0.5 transition-all touch-manipulation",
                 idx === activeIdx
-                  ? "border-2 border-primary"
-                  : "border-border opacity-75 hover:opacity-100",
+                  ? "ring-2 ring-black"
+                  : "border border-black/15 opacity-75 hover:opacity-100",
               )}
             >
               <ShopImage
                 src={img.url}
                 alt={img.alt || productName}
                 fill
-                sizes="96px"
-                className="object-cover object-top"
+                quality={65}
+                sizes="80px"
+                className="rounded-md object-cover object-top"
               />
             </button>
           ))}
@@ -330,7 +333,7 @@ export function ProductImageMagnifier({
                 src={activeImg.url}
                 alt={activeImg.alt || productName}
                 fill
-                sizes="100vw"
+                sizes="(max-width: 768px) 100vw, 768px"
                 className="object-contain object-center"
               />
             </div>

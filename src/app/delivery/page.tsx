@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageShell, Row } from "@/components/layout/page-shell";
 import { fetchPublicSettings } from "@/lib/api";
 import { formatBdtPaisa } from "@/lib/contracts";
 
@@ -8,57 +9,44 @@ export const metadata: Metadata = {
 };
 
 export default async function DeliveryPolicyPage() {
-  const settings = await fetchPublicSettings();
-
+  const { deliveryCharges: d, shopContact } = await fetchPublicSettings();
+  const zones = [
+    {
+      name: "Inside Dhaka",
+      price: d.insideDhakaPaisa,
+      time: "Estimated 24–48 hours after phone confirmation.",
+    },
+    {
+      name: "Outside Dhaka",
+      price: d.outsideDhakaPaisa,
+      time: "Estimated 3–5 business days via courier.",
+    },
+  ];
   return (
-    <div className="mx-auto max-w-4xl px-3 py-8 sm:px-5 sm:py-12 space-y-6">
-      <div className="border-b border-border pb-4">
-        <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-          Shipping
-        </p>
-        <h1 className="mt-1 text-3xl font-black tracking-tight uppercase">
-          Delivery Policy
-        </h1>
-      </div>
-
-      <div className="border border-border bg-white p-6 sm:p-8 space-y-5 text-sm leading-relaxed">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="border border-border bg-background/50 p-4">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider">
-              Inside Dhaka
-            </h2>
-            <p className="mt-2 text-xl font-black tabular-nums">
-              {formatBdtPaisa(settings.deliveryCharges.insideDhakaPaisa)}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Estimated 24–48 hours after phone confirmation.
-            </p>
-          </div>
-          <div className="border border-border bg-background/50 p-4">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider">
-              Outside Dhaka
-            </h2>
-            <p className="mt-2 text-xl font-black tabular-nums">
-              {formatBdtPaisa(settings.deliveryCharges.outsideDhakaPaisa)}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Estimated 3–5 business days via courier.
-            </p>
-          </div>
-        </div>
-
-        {settings.deliveryCharges.freeDeliveryThresholdPaisa && (
-          <p className="font-semibold">
-            Free nationwide delivery applies automatically on orders over{" "}
-            {formatBdtPaisa(settings.deliveryCharges.freeDeliveryThresholdPaisa)}.
+    <PageShell
+      title="Delivery policy"
+      intro="Charges and timelines across Bangladesh."
+    >
+      {zones.map((z) => (
+        <Row key={z.name} title={z.name}>
+          <p className="text-3xl font-black tabular-nums">
+            {formatBdtPaisa(z.price)}
           </p>
-        )}
-
+          <p>{z.time}</p>
+        </Row>
+      ))}
+      <Row title="Good to know">
+        {d.freeDeliveryThresholdPaisa ? (
+          <p className="font-bold">
+            Free nationwide delivery applies automatically on orders over{" "}
+            {formatBdtPaisa(d.freeDeliveryThresholdPaisa)}.
+          </p>
+        ) : null}
         <p>
           Cash on Delivery orders may require a quick verification call from{" "}
-          <strong>{settings.shopContact.hotline}</strong> before dispatch.
+          <strong>{shopContact.hotline}</strong> before dispatch.
         </p>
-      </div>
-    </div>
+      </Row>
+    </PageShell>
   );
 }

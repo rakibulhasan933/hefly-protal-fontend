@@ -1,36 +1,24 @@
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  Clock,
-  Mail,
-  MapPin,
-  MessageCircle,
-  Phone,
-} from "lucide-react";
+import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import {
   buildWhatsappHref,
   SocialLinks,
+  WhatsappGlyph,
 } from "@/components/layout/social-links";
 import { StoreLocationMap } from "@/components/layout/store-location-map";
 import { formatBrandWordmark } from "@/lib/api";
 import type { CategoryPublicDto, PublicSettingsDto } from "@/lib/contracts";
 import { BrandWordmark } from "./brand-wordmark";
 
-const LINKS = {
-  Shop: [
-    ["/shop", "All Products"],
-    ["/shop?sort=newest", "New Arrivals"],
-    ["/shop?sort=best_selling", "Best Sellers"],
-    ["/shop?sort=biggest_discount", "Hot Deals"],
-  ],
-  Help: [
-    ["/about", "About"],
-    ["/track-order", "Track Order"],
-    ["/delivery", "Delivery Policy"],
-    ["/returns-policy", "Exchange & Returns"],
-    ["/privacy", "Privacy Policy"],
-  ],
-};
+const QUICK_LINKS = [
+  ["/shop", "Shop All"],
+  ["/track-order", "Track Order"],
+  ["/about", "About Us"],
+  ["/delivery", "Delivery Policy"],
+  ["/returns-policy", "Exchange & Returns"],
+  ["/privacy", "Privacy Policy"],
+  ["/contact", "Contact Us"],
+] as const;
 
 export function Footer({
   publicSettings,
@@ -39,6 +27,7 @@ export function Footer({
   categories?: CategoryPublicDto[];
 }) {
   const contact = publicSettings.shopContact;
+  const brand = publicSettings.brand;
   const {
     brandName,
     hotline,
@@ -48,145 +37,131 @@ export function Footer({
     whatsappNumber,
     whatsappUrl,
   } = contact;
-  const displayBrand = formatBrandWordmark(brandName);
+  const displayBrand = formatBrandWordmark(brand?.siteName || brandName);
+  const tagline =
+    brand?.siteTagline?.trim() || "Premium clothing across Bangladesh.";
   const waHref = buildWhatsappHref(whatsappUrl, whatsappNumber);
-  const channels = [
-    hotline
-      ? {
-          label: "Call us",
-          value: hotline,
-          href: `tel:${hotline.replace(/[^\d+]/g, "")}`,
-          Icon: Phone,
-        }
-      : null,
-    waHref
-      ? {
-          label: "WhatsApp",
-          value: whatsappNumber || "Chat with us",
-          href: waHref,
-          Icon: MessageCircle,
-        }
-      : null,
-    email
-      ? { label: "Email", value: email, href: `mailto:${email}`, Icon: Mail }
-      : null,
-  ].filter((c) => c !== null);
+  const telHref = hotline ? `tel:${hotline.replace(/[^\d+]/g, "")}` : null;
 
   return (
-    <footer className="mt-10">
-      <section
-        id="contact"
-        className="mx-auto max-w-[1320px] px-3 pb-10 sm:px-5"
-      >
-        <div className="grid border border-neutral-300 bg-white lg:grid-cols-[1fr_1.4fr]">
-          <div className="flex flex-col items-start justify-center gap-4 border-b border-neutral-300 p-6 sm:p-10 lg:border-r lg:border-b-0">
-            <h2 className="text-3xl font-black tracking-tight sm:text-4xl">
-              Contact &amp; Support
-            </h2>
-            <Link
-              href="/contact"
-              className="inline-flex min-h-11 items-center bg-black px-6 text-sm font-bold text-white hover:bg-black/85"
-            >
-              Open contact page
-            </Link>
-          </div>
-          <ul className="divide-y divide-neutral-200">
-            {channels.map(({ label, value, href, Icon }) => (
-              <li key={label}>
+    <footer className="mt-12 border-t border-black/15 bg-[#cde3fe] pb-20 text-black md:pb-16">
+      <div className="mx-auto max-w-[1320px] px-3 pt-10 sm:px-5">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+          {/* Left / Main Columns */}
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-12 lg:col-span-8">
+            {/* Brand + Tagline + Socials */}
+            <div className="space-y-4 sm:col-span-5">
+              <Link href="/" prefetch={false} className="inline-block">
+                <BrandWordmark
+                  name={displayBrand}
+                  logoUrl={brand?.footerLogoUrl || brand?.headerLogoUrl}
+                  imageClassName="h-7 sm:h-8"
+                  className="items-start"
+                  subtitle="WEAR BETTER · LIVE BOLDER"
+                />
+              </Link>
+              <p className="text-sm leading-relaxed text-neutral-700">
+                {tagline}
+              </p>
+              <SocialLinks contact={contact} />
+            </div>
+
+            {/* Quick Links */}
+            <div className="sm:col-span-3">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-black">
+                Quick Links
+              </h3>
+              <ul className="mt-3 space-y-1 text-sm text-neutral-700">
+                {QUICK_LINKS.map(([href, label]) => (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      prefetch={false}
+                      className="inline-flex min-h-9 items-center font-medium transition-colors hover:text-black hover:underline"
+                    >
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Contact Info */}
+            <div className="space-y-3 text-sm text-neutral-700 sm:col-span-4">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-black">
+                Contact &amp; Support
+              </h3>
+              {telHref && (
                 <a
-                  href={href}
-                  {...(label === "WhatsApp"
-                    ? { target: "_blank", rel: "noopener noreferrer" }
-                    : {})}
-                  className="group flex items-center gap-4 px-6 py-5 transition-colors hover:bg-[#cde3fe] sm:px-8"
+                  href={telHref}
+                  className="flex items-start gap-2.5 font-bold text-black hover:underline"
                 >
-                  <Icon className="size-5 shrink-0" strokeWidth={1.5} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs opacity-60">{label}</span>
-                    <span className="block break-all text-base font-bold tabular-nums sm:text-lg">
-                      {value}
-                    </span>
-                  </span>
-                  <ArrowUpRight className="size-5 shrink-0" strokeWidth={1.5} />
+                  <Phone className="mt-0.5 size-4 shrink-0" strokeWidth={1.8} />
+                  <span className="tabular-nums">{hotline}</span>
                 </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <div className="border-t border-neutral-300 bg-white pb-20 text-black md:pb-8">
-        <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
-          <div className="flex flex-col items-center gap-4 border-b border-neutral-200 py-12 text-center">
-            <Link href="/" className="inline-block">
-              <BrandWordmark
-                name={displayBrand}
-                className="text-3xl sm:text-5xl"
-              />
-            </Link>
-            <p className="text-sm text-neutral-600">
-              Premium clothing across Bangladesh.
-            </p>
-            <SocialLinks contact={contact} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-8 py-10 lg:grid-cols-4">
-            {Object.entries(LINKS).map(([title, links]) => (
-              <div key={title}>
-                <h3 className="text-sm font-bold">{title}</h3>
-                <ul className="mt-2 text-sm text-neutral-600">
-                  {links.map(([href, label]) => (
-                    <li key={href}>
-                      <Link
-                        href={href}
-                        className="inline-flex min-h-9 items-center hover:text-black hover:underline"
-                      >
-                        {label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-            <div className="col-span-2 text-sm text-neutral-600">
-              <h3 className="font-bold text-black">Visit us</h3>
+              )}
+              {waHref && (
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2.5 font-semibold text-black hover:underline"
+                >
+                  <WhatsappGlyph className="size-4 shrink-0" />
+                  <span>WhatsApp Support</span>
+                </a>
+              )}
+              {email && (
+                <a
+                  href={`mailto:${email}`}
+                  className="flex items-start gap-2.5 break-all hover:text-black hover:underline"
+                >
+                  <Mail className="mt-0.5 size-4 shrink-0" strokeWidth={1.8} />
+                  <span>{email}</span>
+                </a>
+              )}
               {address && (
-                <p className="mt-3 flex gap-2">
-                  <MapPin className="mt-0.5 size-4 shrink-0" />
-                  {address}
+                <p className="flex items-start gap-2.5 leading-relaxed">
+                  <MapPin className="mt-0.5 size-4 shrink-0" strokeWidth={1.8} />
+                  <span>{address}</span>
                 </p>
               )}
               {businessHours && (
-                <p className="mt-2 flex gap-2">
-                  <Clock className="mt-0.5 size-4 shrink-0" />
-                  {businessHours}
+                <p className="flex items-start gap-2.5">
+                  <Clock className="mt-0.5 size-4 shrink-0" strokeWidth={1.8} />
+                  <span>{businessHours}</span>
                 </p>
               )}
-              <StoreLocationMap
-                contact={contact}
-                heightClass="h-[180px]"
-                className="mt-4"
-              />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-5 text-xs text-neutral-500">
-            <p>
-              &copy; {new Date().getFullYear()} {displayBrand}. All rights
-              reserved.
-            </p>
-            <div className="flex gap-2 font-bold">
-              {publicSettings.paymentMethods.codEnabled && (
-                <span className="border border-neutral-300 px-2.5 py-1">
-                  COD
-                </span>
-              )}
-              {publicSettings.paymentMethods.bkashManualEnabled && (
-                <span className="border border-neutral-300 px-2.5 py-1">
-                  bKash Manual
-                </span>
-              )}
-            </div>
+          {/* Right Side Column: Compact White rounded-2xl VISIT HEFLY Map Card */}
+          <div className="lg:col-span-4">
+            <StoreLocationMap
+              contact={contact}
+              heightClass="h-[140px] sm:h-[155px]"
+              fallbackCard
+            />
+          </div>
+        </div>
+
+        {/* Bottom Copyright + Payment Badges */}
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-black/15 pt-5 text-xs text-neutral-700">
+          <p>
+            &copy; {new Date().getFullYear()} {displayBrand}. All rights
+            reserved.
+          </p>
+          <div className="flex flex-wrap gap-2 font-bold">
+            {publicSettings.paymentMethods.codEnabled && (
+              <span className="rounded-full border border-black/15 bg-white px-3 py-1 text-black">
+                Cash on Delivery
+              </span>
+            )}
+            {publicSettings.paymentMethods.bkashManualEnabled && (
+              <span className="rounded-full border border-black/15 bg-white px-3 py-1 text-black">
+                bKash Manual
+              </span>
+            )}
           </div>
         </div>
       </div>

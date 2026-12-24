@@ -9,10 +9,8 @@ import { fetchHomeContent, fetchPublicSettings } from "@/lib/api";
 import {
   formatBdtPaisa,
   HOMEPAGE_SECTION_KEYS,
-  type CollectionBannerConfig,
   type GalleryConfig,
   type HomepageSectionKey,
-  type StoryConfig,
   type TrustSectionConfig,
 } from "@/lib/contracts";
 import { TrustStrip } from "@/components/home/trust-strip";
@@ -20,19 +18,19 @@ import { TrustStrip } from "@/components/home/trust-strip";
 export const revalidate = 60;
 
 const WRAP = "mx-auto w-full max-w-[1320px] px-3 sm:px-5";
-const BUTTON =
-  "inline-flex min-h-11 w-fit items-center gap-2 bg-black px-6 text-sm font-bold text-white hover:bg-black/85";
+const GRID = "grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4";
 
 function Heading({ title, href }: { title: string; href?: string }) {
   return (
-    <div className="mb-4 flex items-end justify-between gap-4 border-b-2 border-black pb-2">
-      <h2 className="text-2xl font-black tracking-tight sm:text-3xl">
+    <div className="mb-5 flex items-center justify-between gap-4 border-b border-black/15 pb-3">
+      <h2 className="text-xl font-black tracking-tight text-black sm:text-3xl">
         {title}
       </h2>
       {href && (
         <Link
           href={href}
-          className="inline-flex min-h-11 items-center gap-1 text-sm font-bold hover:underline"
+          prefetch={false}
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-black/15 bg-white px-4 text-xs font-extrabold uppercase tracking-wider text-black transition-colors hover:border-black hover:bg-black hover:text-white"
         >
           View all <ArrowRight className="size-4" />
         </Link>
@@ -66,23 +64,24 @@ export default async function HomePage() {
     email,
     address,
   };
-  const fallbackImage =
-    home.banners[0]?.desktopImageUrl ||
-    home.newArrivals[0]?.primaryImageUrl ||
-    "";
 
   const products = (
     key: string,
     title: string,
     href: string,
     list: typeof home.newArrivals,
+    prioritizeFirstTwo = false,
   ) =>
     list.length === 0 ? null : (
       <section key={key} data-gsap-reveal className={WRAP}>
         <Heading title={title} href={href} />
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {list.slice(0, 8).map((p) => (
-            <ProductCard key={p.id} product={p} />
+        <div className={GRID}>
+          {list.slice(0, 8).map((p, idx) => (
+            <ProductCard
+              key={p.id}
+              product={p}
+              priority={prioritizeFirstTwo && idx < 2}
+            />
           ))}
         </div>
       </section>
@@ -98,6 +97,7 @@ export default async function HomePage() {
           "New Arrivals",
           "/shop?sort=newest",
           home.newArrivals,
+          true,
         );
       case "best_sellers":
         return products(
@@ -109,22 +109,18 @@ export default async function HomePage() {
       case "hot_deals":
         if (!home.hotDeals.length) return null;
         return (
-          <section key={key} data-gsap-reveal className="bg-white py-8">
-            <div className={WRAP}>
-              <Heading title="Hot Deals" href="/shop?sort=biggest_discount" />
-              <div className="mb-5">
-                <HotDealsCountdown
-                  targetIso={
-                    home.hotDeals.find((p) => p.hotDealEndsAt)?.hotDealEndsAt ??
-                    null
-                  }
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                {home.hotDeals.slice(0, 4).map((p) => (
-                  <ProductCard key={p.id} product={p} />
-                ))}
-              </div>
+          <section key={key} data-gsap-reveal className={WRAP}>
+            <Heading title="Hot Deals" href="/shop?sort=biggest_discount" />
+            <HotDealsCountdown
+              targetIso={
+                home.hotDeals.find((p) => p.hotDealEndsAt)?.hotDealEndsAt ??
+                null
+              }
+            />
+            <div className={GRID}>
+              {home.hotDeals.slice(0, 4).map((p) => (
+                <ProductCard key={p.id} product={p} />
+              ))}
             </div>
           </section>
         );
@@ -133,23 +129,27 @@ export default async function HomePage() {
         return (
           <section key={key} data-gsap-reveal className={WRAP}>
             <Heading title="Shop by Category" />
-            <div className="flex flex-wrap gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {home.categories.map((c) => (
                 <Link
                   key={c.id}
                   href={`/shop?category=${encodeURIComponent(c.slug)}`}
-                  className="group relative h-52 flex-1 basis-[40%] overflow-hidden bg-white sm:h-72 lg:basis-[22%]"
+                  prefetch={false}
+                  className="group rounded-2xl border border-black/15 bg-white p-2 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white transition-all duration-300 hover:-translate-y-0.5 hover:border-black hover:shadow-[0_16px_34px_-12px_rgba(0,0,0,0.18)]"
                 >
-                  <ShopImage
-                    src={c.imageUrl}
-                    alt={c.name}
-                    fill
-                    sizes="(max-width: 640px) 50vw, 25vw"
-                    className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
-                    fallbackText={c.name}
-                  />
-                  <span className="absolute inset-x-0 bottom-0 flex items-center justify-between border-t border-neutral-300 bg-white/95 px-3 py-3 text-sm font-bold text-black">
-                    {c.name} <ArrowRight className="size-4" />
+                  <div className="relative h-48 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50 sm:h-64">
+                    <ShopImage
+                      src={c.imageUrl}
+                      alt={c.name}
+                      fill
+                      sizes="(max-width: 640px) 50vw, 25vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
+                      fallbackText={c.name}
+                    />
+                  </div>
+                  <span className="mt-2 flex items-center justify-between px-1.5 py-1 text-sm font-extrabold text-black">
+                    <span>{c.name}</span>
+                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </Link>
               ))}
@@ -165,99 +165,20 @@ export default async function HomePage() {
             />
           </section>
         );
-      case "collection_banner": {
-        const cfg = config as CollectionBannerConfig;
-        const src = cfg.imageUrl || fallbackImage;
-        if (!src) return null;
-        const title = cfg.headline || "Seasonal Collection";
-        return (
-          <section
-            key={key}
-            data-gsap-reveal
-            className="relative h-80 w-full sm:h-[420px]"
-          >
-            <ShopImage
-              src={src}
-              alt={title}
-              fill
-              sizes="100vw"
-              className="object-cover object-center"
-            />
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/40 p-6 text-center text-white">
-              <h2 className="text-3xl font-black tracking-tight sm:text-5xl">
-                {title}
-              </h2>
-              <Link
-                href={cfg.ctaLink || "/shop"}
-                className="inline-flex min-h-11 items-center bg-white px-6 text-sm font-bold text-black"
-              >
-                {cfg.ctaLabel || "Explore Collection"}
-              </Link>
-            </div>
-          </section>
-        );
-      }
-      case "story": {
-        const cfg = config as StoryConfig;
-        const heading = cfg.heading || "Built in Dhaka. Tested for Daily Wear.";
-        return (
-          <section key={key} data-gsap-reveal className={WRAP}>
-            <div className="grid bg-white md:grid-cols-2">
-              <div className="relative min-h-72">
-                <ShopImage
-                  src={
-                    cfg.imageUrl ||
-                    fallbackImage ||
-                    "/demo/jacket-placeholder.webp"
-                  }
-                  alt={heading}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                  className="object-cover object-center"
-                />
-              </div>
-              <div className="flex flex-col justify-center gap-4 p-6 sm:p-10">
-                <h2 className="text-2xl font-black tracking-tight sm:text-4xl">
-                  {heading}
-                </h2>
-                {cfg.caption && (
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {cfg.caption}
-                  </p>
-                )}
-                {!!cfg.stats?.length && (
-                  <dl className="flex flex-wrap gap-8">
-                    {cfg.stats.slice(0, 3).map((s, i) => (
-                      <div key={i}>
-                        <dt className="text-xl font-black">{s.value}</dt>
-                        <dd className="text-xs text-muted-foreground">
-                          {s.label}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                <Link href={cfg.ctaLink || "/about"} className={BUTTON}>
-                  {cfg.ctaLabel || "Read Our Story"}
-                </Link>
-              </div>
-            </div>
-          </section>
-        );
-      }
       case "voices":
         if (!home.voices.length) return null;
         return (
           <section key={key} data-gsap-reveal className={WRAP}>
             <Heading title="Customer Voices" />
-            <div className="flex flex-wrap gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {home.voices.map((v) => (
                 <figure
                   key={v.id}
-                  className="flex flex-1 basis-72 flex-col gap-3 bg-white p-5"
+                  className="flex flex-col gap-3 rounded-2xl border border-black/15 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white"
                 >
                   <div
                     className="flex gap-1"
+                    role="img"
                     aria-label={`${v.rating} out of 5 stars`}
                   >
                     {[0, 1, 2, 3, 4].map((i) => (
@@ -265,38 +186,42 @@ export default async function HomePage() {
                         key={i}
                         className={
                           i < v.rating
-                            ? "size-4 fill-black"
-                            : "size-4 opacity-30"
+                            ? "size-4 fill-black text-black"
+                            : "size-4 text-neutral-300"
                         }
                       />
                     ))}
                   </div>
-                  <blockquote className="flex-1 text-sm leading-relaxed">
+                  <blockquote className="flex-1 text-sm leading-relaxed text-black">
                     “{v.text}”
                   </blockquote>
-                  <figcaption className="text-sm font-bold">
+                  <figcaption className="text-sm font-bold text-black">
                     {v.reviewerName}
                     {v.isVerifiedPurchase && (
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                         Verified buyer
                       </span>
                     )}
                   </figcaption>
                   <Link
                     href={`/product/${v.product.slug}`}
-                    className="flex items-center gap-3 border-t border-border pt-3 text-xs"
+                    prefetch={false}
+                    className="flex items-center gap-3 border-t border-black/10 pt-3 text-xs hover:underline"
                   >
-                    <span className="relative size-12 shrink-0">
+                    <span className="relative size-12 shrink-0 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
                       <ShopImage
                         src={v.product.primaryImageUrl}
                         alt={v.product.name}
                         fill
+                        quality={65}
                         sizes="48px"
                       />
                     </span>
-                    <span>
-                      {v.product.name}
-                      <b className="block">
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-black">
+                        {v.product.name}
+                      </span>
+                      <b className="block text-black tabular-nums">
                         {formatBdtPaisa(v.product.basePrice)}
                       </b>
                     </span>
@@ -324,11 +249,9 @@ export default async function HomePage() {
               }));
         if (!items.length) return null;
         return (
-          <section key={key} data-gsap-reveal className="w-full">
-            <div className={WRAP}>
-              <Heading title={cfg.heading || "#WearHefly"} href="/shop" />
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4">
+          <section key={key} data-gsap-reveal className={WRAP}>
+            <Heading title={cfg.heading || "#WearHefly"} href="/shop" />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
               {items.map((item, i) => (
                 <Link
                   key={i}
@@ -337,15 +260,18 @@ export default async function HomePage() {
                       ? `/product/${encodeURIComponent(item.productSlug)}`
                       : "/shop"
                   }
-                  className="hefly-card-media relative aspect-square"
+                  prefetch={false}
+                  className="rounded-2xl border border-black/15 bg-white p-2 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white transition-all duration-300 hover:-translate-y-0.5 hover:border-black hover:shadow-[0_16px_34px_-12px_rgba(0,0,0,0.18)]"
                 >
-                  <ShopImage
-                    src={item.imageUrl || null}
-                    alt={item.alt || "Hefly lookbook"}
-                    fill
-                    sizes="(max-width: 640px) 50vw, 25vw"
-                    className="object-cover object-top"
-                  />
+                  <div className="hefly-card-media relative aspect-square overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
+                    <ShopImage
+                      src={item.imageUrl || null}
+                      alt={item.alt || "Hefly lookbook"}
+                      fill
+                      sizes="(max-width: 640px) 50vw, 25vw"
+                      className="object-cover object-top"
+                    />
+                  </div>
                 </Link>
               ))}
             </div>
@@ -365,7 +291,7 @@ export default async function HomePage() {
       />
       <HeroSlider banners={home.banners} brandName={brandName} />
       {/* one gap value controls all section spacing */}
-      <div className="flex flex-col gap-8 pt-6 sm:gap-10 sm:pt-8">
+      <div className="flex flex-col gap-10 pt-8 pb-10 sm:gap-14 sm:pt-10">
         {keys.map(render)}
       </div>
     </GsapHomeEffects>

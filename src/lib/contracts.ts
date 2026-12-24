@@ -33,8 +33,23 @@ export type DeliveryZone = (typeof DELIVERY_ZONES)[number];
 export const PRODUCT_STATUSES = ["draft", "active", "archived"] as const;
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 
-export const REVIEW_STATUSES = ["pending", "approved", "rejected"] as const;
+export const REVIEW_STATUSES = [
+  "pending",
+  "approved",
+  "rejected",
+  "published",
+  "hidden",
+] as const;
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
+
+export const REVIEW_SOURCES = [
+  "website",
+  "facebook",
+  "instagram",
+  "whatsapp",
+  "store",
+] as const;
+export type ReviewSource = (typeof REVIEW_SOURCES)[number];
 
 export const RETURN_TYPES = ["return", "exchange"] as const;
 export type ReturnType = (typeof RETURN_TYPES)[number];
@@ -128,7 +143,7 @@ export function isValidBdPhone(input: string): boolean {
 /** Format integer paisa (৳1 = 100 paisa) into BDT display string (e.g. ৳1,290). */
 export function formatBdtPaisa(paisa: number): string {
   const taka = Math.round(paisa / 100);
-  return `৳${taka.toLocaleString("en-US")}`;
+  return `৳${new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(taka)}`;
 }
 
 export const apiErrorSchema = z.object({
@@ -183,6 +198,25 @@ export const publicSettingsSchema = z.object({
   }),
   turnstileEnabled: z.boolean(),
   aiAssistantEnabled: z.boolean().default(true),
+  brand: z
+    .object({
+      siteName: z.string().default("HeFly"),
+      siteTagline: z.string().default("Everyday Menswear Built Right."),
+      headerLogoUrl: z.string().nullable().default(null),
+      footerLogoUrl: z.string().nullable().default(null),
+      faviconUrl: z.string().nullable().default(null),
+      ogImageUrl: z.string().nullable().default(null),
+      announcementText: z.string().default(""),
+    })
+    .default({
+      siteName: "HeFly",
+      siteTagline: "Everyday Menswear Built Right.",
+      headerLogoUrl: null,
+      footerLogoUrl: null,
+      faviconUrl: null,
+      ogImageUrl: null,
+      announcementText: "",
+    }),
   tracking: z
     .object({
       gtmContainerId: z.string(),
@@ -284,6 +318,11 @@ export const homeContentResponseSchema = z.object({
       rating: z.number().int().min(1).max(5),
       text: z.string(),
       isVerifiedPurchase: z.boolean(),
+      source: z.enum(REVIEW_SOURCES).optional(),
+      customerCity: z.string().nullable().optional(),
+      imageUrls: z.array(z.string()).optional(),
+      isPinned: z.boolean().optional(),
+      reviewedAt: z.string().optional(),
       product: z.object({
         id: z.string().uuid(),
         name: z.string(),
@@ -325,6 +364,7 @@ export const orderItemSnapshotSchema = z.object({
   nameSnapshot: z.string(),
   size: z.string(),
   colour: z.string(),
+  sku: z.string().nullable().optional(),
   unitPrice: z.number().int().nonnegative(),
   qty: z.number().int().positive(),
   lineTotal: z.number().int().nonnegative(),
@@ -378,6 +418,11 @@ export const trackOrderResponseSchema = z.object({
   status: z.enum(ORDER_STATUSES),
   paymentMethod: z.enum(PAYMENT_METHODS),
   paymentStatus: z.enum(PAYMENT_STATUSES),
+  deliveryZone: z.enum(DELIVERY_ZONES).optional(),
+  shippingName: z.string().optional(),
+  maskedPhone: z.string().optional(),
+  shippingAddress: z.string().optional(),
+  receiptToken: z.string().optional(),
   subtotal: z.number().int().nonnegative(),
   deliveryCharge: z.number().int().nonnegative(),
   discountTotal: z.number().int().nonnegative(),
@@ -511,6 +556,11 @@ export interface ProductReviewItemDto {
   rating: number;
   text: string;
   isVerifiedPurchase: boolean;
+  source?: ReviewSource;
+  customerCity?: string | null;
+  imageUrls?: string[];
+  isPinned?: boolean;
+  reviewedAt?: string;
   createdAt: string;
 }
 

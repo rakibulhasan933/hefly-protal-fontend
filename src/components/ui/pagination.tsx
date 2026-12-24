@@ -1,14 +1,24 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-function buildPageRange(current: number, totalPages: number): Array<number | "ellipsis"> {
+function buildPageRange(
+  current: number,
+  totalPages: number,
+): Array<number | "ellipsis"> {
   if (totalPages <= 7) {
     return Array.from({ length: totalPages }, (_, i) => i + 1);
   }
-  const pages = new Set<number>([1, totalPages, current - 1, current, current + 1]);
+  const pages = new Set<number>([
+    1,
+    totalPages,
+    current - 1,
+    current,
+    current + 1,
+  ]);
   const sorted = Array.from(pages)
     .filter((p) => p >= 1 && p <= totalPages)
     .sort((a, b) => a - b);
@@ -73,11 +83,11 @@ export function Pagination({
     ariaLabel: string,
   ) => {
     const baseClass = cn(
-      "inline-flex min-h-10 min-w-10 items-center justify-center border px-3 text-xs font-bold uppercase transition-colors tabular-nums",
+      "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border px-3 text-sm font-bold transition-colors tabular-nums",
       isActive
-        ? "border-primary bg-primary text-primary-foreground"
-        : "border-border bg-white text-foreground hover:bg-muted",
-      disabled && "pointer-events-none opacity-40",
+        ? "border-black bg-black text-white"
+        : "border-transparent text-foreground hover:border-black/40",
+      disabled && "pointer-events-none opacity-30",
     );
 
     const resolvedHref = buildHref(target);
@@ -86,6 +96,7 @@ export function Pagination({
         <Link
           key={ariaLabel}
           href={resolvedHref}
+          prefetch={false}
           aria-label={ariaLabel}
           className={baseClass}
         >
@@ -113,24 +124,15 @@ export function Pagination({
     <nav
       aria-label="Pagination"
       className={cn(
-        "flex flex-col gap-3 border border-border bg-white p-3 sm:flex-row sm:items-center sm:justify-between",
+        "flex flex-col items-center gap-3 border-t border-black/15 pt-6",
         className,
       )}
     >
-      <p className="text-xs font-semibold text-muted-foreground tabular-nums">
-        Showing <span className="font-bold text-foreground">{start}</span>–
-        <span className="font-bold text-foreground">{end}</span> of{" "}
-        <span className="font-bold text-foreground">{total}</span>
-      </p>
-
       {totalPages > 1 && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-center gap-1">
           {renderControl(
             Math.max(1, page - 1),
-            <>
-              <ChevronLeft className="size-4" strokeWidth={1.9} />
-              <span className="hidden sm:inline ml-1">Previous</span>
-            </>,
+            <ChevronLeft className="size-4" />,
             page <= 1,
             false,
             "Previous page",
@@ -140,10 +142,10 @@ export function Pagination({
             entry === "ellipsis" ? (
               <span
                 key={`ellipsis-${idx}`}
-                className="inline-flex min-h-10 min-w-8 items-center justify-center text-xs font-bold text-muted-foreground"
                 aria-hidden="true"
+                className="min-w-8 text-center"
               >
-                ...
+                …
               </span>
             ) : (
               renderControl(
@@ -158,16 +160,17 @@ export function Pagination({
 
           {renderControl(
             Math.min(totalPages, page + 1),
-            <>
-              <span className="hidden sm:inline mr-1">Next</span>
-              <ChevronRight className="size-4" strokeWidth={1.9} />
-            </>,
+            <ChevronRight className="size-4" />,
             page >= totalPages,
             false,
             "Next page",
           )}
         </div>
       )}
+
+      <p className="text-xs text-muted-foreground tabular-nums">
+        Showing {start}–{end} of {total}
+      </p>
     </nav>
   );
 }

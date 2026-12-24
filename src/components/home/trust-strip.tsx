@@ -8,6 +8,7 @@ import {
   Truck,
 } from "lucide-react";
 import type { TrustIconKey, TrustSectionConfig } from "@/lib/contracts";
+import { cn } from "@/lib/utils";
 
 const ICONS: Record<TrustIconKey, typeof HandCoins> = {
   banknote: HandCoins,
@@ -26,12 +27,32 @@ const DEFAULTS: NonNullable<TrustSectionConfig["items"]> = [
   { icon: "phone", label: "Customer Hotline" },
 ];
 
-// ক্রম অনুযায়ী প্রতিটি সুবিধার আলাদা রং
+// Bold color-coded accents per highlight slot
 const TONES = [
-  { tile: "bg-emerald-50", icon: "bg-emerald-700", text: "text-emerald-800" },
-  { tile: "bg-blue-50", icon: "bg-blue-700", text: "text-blue-800" },
-  { tile: "bg-amber-50", icon: "bg-amber-700", text: "text-amber-800" },
-  { tile: "bg-rose-50", icon: "bg-rose-700", text: "text-rose-800" },
+  {
+    accent: "border-t-emerald-700",
+    iconBg: "bg-emerald-700 text-white",
+    text: "text-emerald-800",
+    sub: "Pay safely at your doorstep",
+  },
+  {
+    accent: "border-t-blue-700",
+    iconBg: "bg-blue-700 text-white",
+    text: "text-blue-800",
+    sub: "Fast dispatch across Bangladesh",
+  },
+  {
+    accent: "border-t-amber-700",
+    iconBg: "bg-amber-700 text-white",
+    text: "text-amber-800",
+    sub: "Hassle-free size replacement",
+  },
+  {
+    accent: "border-t-rose-700",
+    iconBg: "bg-rose-700 text-white",
+    text: "text-rose-800",
+    sub: "Direct support daily",
+  },
 ];
 
 export function TrustStrip({
@@ -43,44 +64,58 @@ export function TrustStrip({
 }) {
   const list = (items?.length ? items : DEFAULTS).slice(0, 4);
   return (
-    <ul className="grid grid-cols-2 gap-px border border-neutral-300 bg-neutral-300 lg:grid-cols-4">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
       {list.map((item, i) => {
         const Icon = ICONS[item.icon] ?? HandCoins;
-        const tone = TONES[i % TONES.length];
+        const tone = TONES[i % TONES.length]!;
         const tel = item.icon === "phone" && hotline ? hotline : null;
-        const content = (
+
+        const inner = (
           <>
             <span
-              className={`flex size-10 shrink-0 items-center justify-center text-white sm:size-12 ${tone.icon}`}
+              className={cn(
+                "flex size-11 shrink-0 items-center justify-center rounded-xl",
+                tone.iconBg,
+              )}
             >
-              <Icon
-                className="size-5 sm:size-6"
-                strokeWidth={1.75}
-                aria-hidden
-              />
+              <Icon className="size-5" strokeWidth={1.85} aria-hidden />
             </span>
-            <span className={`min-w-0 text-left leading-tight ${tone.text}`}>
-              <span className="block text-[13px] font-extrabold sm:text-base">
+            <span className="min-w-0 flex-1 text-left">
+              <span className={cn("block text-sm font-extrabold sm:text-base", tone.text)}>
                 {item.label}
               </span>
-              {tel && (
-                <span className="mt-0.5 block text-xs font-bold tabular-nums underline underline-offset-2 sm:text-sm">
+              {tel ? (
+                <span className="mt-0.5 block text-xs font-bold text-black tabular-nums underline underline-offset-2">
                   {tel}
+                </span>
+              ) : (
+                <span className="mt-0.5 block text-xs text-neutral-600">
+                  {tone.sub}
                 </span>
               )}
             </span>
           </>
         );
-        const box =
-          "flex h-full min-h-[72px] items-center gap-2.5 p-3 sm:gap-3 lg:justify-center";
+
+        const cardClass = cn(
+          "flex h-full min-h-[76px] items-center gap-3.5 rounded-2xl border border-black/15 border-t-4 bg-white p-4 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white transition-all duration-300",
+          tone.accent,
+        );
+
         return (
-          <li key={i} className={tone.tile}>
+          <li key={i}>
             {tel ? (
-              <a href={`tel:${tel.replace(/[^\d+]/g, "")}`} className={box}>
-                {content}
+              <a
+                href={`tel:${tel.replace(/[^\d+]/g, "")}`}
+                className={cn(
+                  cardClass,
+                  "hover:border-black hover:shadow-[0_16px_34px_-12px_rgba(0,0,0,0.18)] hover:-translate-y-0.5",
+                )}
+              >
+                {inner}
               </a>
             ) : (
-              <div className={box}>{content}</div>
+              <div className={cardClass}>{inner}</div>
             )}
           </li>
         );

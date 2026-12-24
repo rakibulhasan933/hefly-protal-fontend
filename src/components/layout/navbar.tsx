@@ -18,6 +18,7 @@ import { formatBrandWordmark, shopProxyFetch } from "@/lib/api";
 import {
   formatBdtPaisa,
   type CategoryPublicDto,
+  type PublicSettingsDto,
   type SearchSuggestResponseDto,
 } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
@@ -29,30 +30,42 @@ const NAV = [
   { href: "/track-order", label: "Track Order" },
   { href: "/contact", label: "Contact" },
 ];
-const ICON_BTN =
-  "inline-flex size-11 shrink-0 items-center justify-center hover:bg-[#cde3fe]";
+
+const UTILITY_BTN =
+  "inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-black/15 bg-white/70 text-black transition-colors hover:border-black hover:bg-black hover:text-white";
 
 export function Navbar({
   categories,
   brandName,
+  brand,
 }: {
   categories: CategoryPublicDto[];
   brandName: string;
+  brand?: PublicSettingsDto["brand"];
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const { totalItems, openCart, isSearchOpen, openSearch, closeSearch } =
     useCart();
-  const brand = formatBrandWordmark(brandName);
+  const displayBrand = formatBrandWordmark(brand?.siteName || brandName);
+  const announcement = brand?.announcementText?.trim() || "";
 
   const [menuPath, setMenuPath] = React.useState<string | null>(null);
   const menuOpen = menuPath === pathname;
+  const [scrolled, setScrolled] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [category, setCategory] = React.useState("");
   const [inStock, setInStock] = React.useState(false);
   const [data, setData] = React.useState<SearchSuggestResponseDto | null>(null);
   const [loading, setLoading] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   React.useEffect(() => {
     if (!isSearchOpen) return;
@@ -108,21 +121,34 @@ export function Navbar({
 
   const chip = (on: boolean) =>
     cn(
-      "min-h-9 border px-3 text-xs font-semibold",
+      "min-h-9 rounded-xl border px-3 text-xs font-bold transition-colors",
       on
         ? "border-black bg-black text-white"
-        : "border-neutral-300 bg-white hover:border-black",
+        : "border-black/15 bg-white text-black hover:border-black",
     );
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-neutral-300 bg-white">
-        {/* Row 1: actions and centered label */}
-        <div className="relative mx-auto flex h-16 max-w-[1320px] items-center justify-between px-2 sm:px-5 lg:h-[76px]">
-          <div className="flex items-center">
+      <header
+        className={cn(
+          "no-print sticky top-0 z-40 w-full transition-colors duration-200",
+          scrolled
+            ? "border-b border-black/15 bg-[#cde3fe]/95 backdrop-blur-md shadow-xs"
+            : "border-b border-black/10 bg-[#cde3fe]",
+        )}
+      >
+        {announcement && (
+          <div className="border-b border-black/10 bg-black px-3 py-1.5 text-center text-[11px] font-bold tracking-wide text-white">
+            {announcement}
+          </div>
+        )}
+
+        {/* Row 1: utility actions and centered wordmark/logo */}
+        <div className="relative mx-auto flex h-16 max-w-[1320px] items-center justify-between px-3 sm:px-5 lg:h-[74px]">
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              className={cn(ICON_BTN, "lg:hidden")}
+              className={cn(UTILITY_BTN, "lg:hidden")}
               aria-label={menuOpen ? "Close menu" : "Open menu"}
               aria-expanded={menuOpen}
               onClick={() => setMenuPath(menuOpen ? null : pathname)}
@@ -136,54 +162,66 @@ export function Navbar({
             <button
               type="button"
               className={cn(
-                ICON_BTN,
-                "hidden lg:inline-flex lg:w-auto lg:gap-2 lg:px-3",
+                UTILITY_BTN,
+                "hidden lg:inline-flex lg:w-auto lg:gap-2 lg:px-3.5",
               )}
               aria-expanded={isSearchOpen}
               onClick={() => (isSearchOpen ? closeSearch() : openSearch())}
             >
-              <Search className="size-5" strokeWidth={1.6} />
-              <span className="text-sm font-semibold">Search</span>
+              <Search className="size-4" strokeWidth={1.8} />
+              <span className="text-xs font-bold uppercase tracking-wider">
+                Search
+              </span>
             </button>
           </div>
 
           <Link
             href="/"
-            aria-label={brand}
+            prefetch={false}
+            aria-label={displayBrand}
             className="absolute left-1/2 -translate-x-1/2"
           >
             <BrandWordmark
-              name={brand}
-              className="text-base sm:text-xl lg:text-2xl"
+              name={displayBrand}
+              logoUrl={brand?.headerLogoUrl}
+              imageClassName="h-4 max-w-[126px] sm:h-6 sm:max-w-none"
+              className="text-xl sm:text-3xl lg:text-[34px]"
             />
           </Link>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
-              className={cn(ICON_BTN, "lg:hidden")}
+              className={cn(UTILITY_BTN, "lg:hidden")}
               aria-label="Search products"
               aria-expanded={isSearchOpen}
               onClick={() => (isSearchOpen ? closeSearch() : openSearch())}
             >
-              <Search className="size-5" strokeWidth={1.6} />
+              <Search className="size-4" strokeWidth={1.8} />
             </button>
             <Link
               href="/track-order"
+              prefetch={false}
               aria-label="Track order"
-              className={cn(ICON_BTN, "hidden lg:inline-flex")}
+              className={cn(
+                UTILITY_BTN,
+                "hidden lg:inline-flex lg:w-auto lg:gap-2 lg:px-3.5",
+              )}
             >
-              <PackageSearch className="size-5" strokeWidth={1.6} />
+              <PackageSearch className="size-4" strokeWidth={1.8} />
+              <span className="text-xs font-bold uppercase tracking-wider">
+                Track Order
+              </span>
             </Link>
             <button
               type="button"
               onClick={openCart}
               aria-label={`Cart, ${totalItems} items`}
-              className={cn(ICON_BTN, "relative")}
+              className={cn(UTILITY_BTN, "relative")}
             >
-              <ShoppingBag className="size-5" strokeWidth={1.6} />
+              <ShoppingBag className="size-4" strokeWidth={1.8} />
               {totalItems > 0 && (
-                <span className="absolute top-1 right-0.5 flex h-4 min-w-4 items-center justify-center bg-black px-1 text-[10px] font-bold text-white tabular-nums">
+                <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-black px-1 text-[10px] font-bold text-white tabular-nums ring-2 ring-[#cde3fe]">
                   {totalItems}
                 </span>
               )}
@@ -191,62 +229,71 @@ export function Navbar({
           </div>
         </div>
 
-        {/* Row 2: desktop links */}
+        {/* Row 2: desktop links with animated underline */}
         <nav
           aria-label="Primary navigation"
-          className="hidden justify-center gap-10 border-t border-neutral-200 lg:flex"
+          className="hidden justify-center gap-8 border-t border-black/10 lg:flex"
         >
-          {NAV.map((n) => (
-            <Link
-              key={n.href}
-              href={n.href}
-              className={cn(
-                "border-b-2 py-3 text-sm font-semibold",
-                isActive(n.href)
-                  ? "border-black"
-                  : "border-transparent text-neutral-600 hover:border-black hover:text-black",
-              )}
-            >
-              {n.label}
-            </Link>
-          ))}
-        </nav>
-
-        {menuOpen && (
-          <nav
-            aria-label="Mobile navigation"
-            className="border-t border-neutral-200 bg-white px-4 lg:hidden"
-          >
-            {NAV.map((n) => (
+          {NAV.map((n) => {
+            const active = isActive(n.href);
+            return (
               <Link
                 key={n.href}
                 href={n.href}
-                onClick={() => setMenuPath(null)}
-                className="flex min-h-12 items-center justify-between border-b border-neutral-200 text-sm font-bold last:border-b-0"
+                prefetch={false}
+                className={cn(
+                  "relative py-2.5 text-sm font-bold transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-black after:transition-transform after:duration-200",
+                  active
+                    ? "text-black after:scale-x-100"
+                    : "text-neutral-700 hover:text-black after:scale-x-0 hover:after:scale-x-100",
+                )}
               >
                 {n.label}
-                <ArrowRight className="size-4" />
               </Link>
-            ))}
+            );
+          })}
+        </nav>
+
+        {/* Mobile Drawer */}
+        {menuOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="border-t border-black/15 bg-[#cde3fe] p-3 lg:hidden"
+          >
+            <div className="overflow-hidden rounded-2xl border border-black/15 bg-white shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white">
+              {NAV.map((n) => (
+                <Link
+                  key={n.href}
+                  href={n.href}
+                  prefetch={false}
+                  onClick={() => setMenuPath(null)}
+                  className="flex min-h-12 items-center justify-between border-b border-black/10 px-4 text-sm font-bold text-black transition-colors last:border-b-0 hover:bg-[#cde3fe]/45"
+                >
+                  <span>{n.label}</span>
+                  <ArrowRight className="size-4" />
+                </Link>
+              ))}
+            </div>
           </nav>
         )}
 
+        {/* Instant Search Dropdown */}
         {isSearchOpen && (
           <div
             role="dialog"
             aria-label="Search products"
-            className="absolute inset-x-0 top-full max-h-[75vh] overflow-y-auto border-y border-neutral-300 bg-white"
+            className="absolute inset-x-0 top-full max-h-[78vh] overflow-y-auto px-3 pt-2 pb-4 sm:px-5"
           >
-            <div className="mx-auto max-w-3xl p-4">
+            <div className="mx-auto max-w-3xl rounded-2xl border border-black/15 bg-white p-4 shadow-[0_20px_44px_-14px_rgba(0,0,0,0.22)] ring-1 ring-inset ring-white sm:p-5">
               <form
-                className="flex items-center gap-2 border-b-2 border-black"
+                className="flex items-center gap-2 rounded-xl border border-black/20 bg-neutral-50 px-3 focus-within:border-black"
                 onSubmit={(e) => {
                   e.preventDefault();
                   closeSearch();
                   router.push(resultsHref);
                 }}
               >
-                <Search className="size-5 shrink-0" />
+                <Search className="size-4 shrink-0 text-neutral-600" />
                 <input
                   ref={inputRef}
                   type="search"
@@ -255,15 +302,15 @@ export function Navbar({
                   placeholder="Search shirt, hoodie, panjabi..."
                   aria-label="Search products"
                   autoComplete="off"
-                  className="min-h-12 w-full bg-transparent px-2 outline-none"
+                  className="min-h-11 w-full bg-transparent text-sm text-black outline-none placeholder:text-neutral-500"
                 />
                 <button
                   type="button"
                   onClick={closeSearch}
                   aria-label="Close search"
-                  className={ICON_BTN}
+                  className="inline-flex size-9 items-center justify-center rounded-lg text-black hover:bg-black/5"
                 >
-                  <X className="size-5" />
+                  <X className="size-4" />
                 </button>
               </form>
 
@@ -299,13 +346,13 @@ export function Navbar({
 
               {!query.trim() && (
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-neutral-500">Popular</span>
+                  <span className="font-semibold text-neutral-600">Popular:</span>
                   {popular.map((t) => (
                     <button
                       key={t}
                       type="button"
                       onClick={() => setQuery(t)}
-                      className="min-h-8 px-2 font-semibold underline underline-offset-4"
+                      className="min-h-8 rounded-lg px-2 font-bold text-black underline underline-offset-4 hover:bg-[#cde3fe]/50"
                     >
                       {t}
                     </button>
@@ -313,7 +360,7 @@ export function Navbar({
                 </div>
               )}
 
-              <p className="mt-3 text-xs text-neutral-500" aria-live="polite">
+              <p className="mt-3 text-xs font-medium text-neutral-600" aria-live="polite">
                 {loading ? "Searching..." : `${results.length} items`}
               </p>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -321,22 +368,24 @@ export function Navbar({
                   <Link
                     key={p.id}
                     href={`/product/${p.slug}`}
+                    prefetch={false}
                     onClick={closeSearch}
-                    className="flex items-center gap-3 border border-neutral-200 p-2 hover:border-black"
+                    className="flex items-center gap-3 rounded-xl border border-black/15 bg-white p-2 transition-colors hover:border-black"
                   >
-                    <span className="relative h-16 w-14 shrink-0 overflow-hidden">
+                    <span className="relative h-16 w-14 shrink-0 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
                       <ShopImage
                         src={p.primaryImageUrl}
                         alt={p.primaryImageAlt || p.name}
                         fill
+                        quality={65}
                         sizes="56px"
                       />
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">
+                      <span className="block truncate text-sm font-bold text-black">
                         {p.name}
                       </span>
-                      <span className="text-xs font-bold tabular-nums">
+                      <span className="text-xs font-extrabold text-black tabular-nums">
                         {formatBdtPaisa(p.basePrice)}
                       </span>
                     </span>
@@ -344,17 +393,18 @@ export function Navbar({
                 ))}
               </div>
               {!loading && results.length === 0 && (
-                <p className="py-4 text-center text-sm">
+                <p className="py-4 text-center text-sm text-neutral-600">
                   Nothing found. Try another word or clear filters.
                 </p>
               )}
 
               <Link
                 href={resultsHref}
+                prefetch={false}
                 onClick={closeSearch}
-                className="mt-3 flex min-h-11 items-center justify-between bg-black px-4 text-sm font-bold text-white"
+                className="mt-4 flex min-h-11 items-center justify-between rounded-xl border-[1.5px] border-black bg-black px-4 text-sm font-bold text-white transition-colors hover:bg-white hover:text-black"
               >
-                View all in Shop
+                <span>View all in Shop</span>
                 <ArrowRight className="size-4" />
               </Link>
             </div>
@@ -366,7 +416,7 @@ export function Navbar({
         <div
           aria-hidden="true"
           onClick={closeSearch}
-          className="fixed inset-0 z-30 bg-black/25"
+          className="no-print fixed inset-0 z-30 bg-black/30 backdrop-blur-[1px]"
         />
       )}
     </>

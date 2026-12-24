@@ -22,9 +22,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-function readParam(
-  val: string | string[] | undefined,
-): string | undefined {
+function readParam(val: string | string[] | undefined): string | undefined {
   if (Array.isArray(val)) return val[0];
   return val;
 }
@@ -35,7 +33,10 @@ export default async function ShopPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  const pageNum = Math.max(1, Number.parseInt(readParam(sp.page) || "1", 10) || 1);
+  const pageNum = Math.max(
+    1,
+    Number.parseInt(readParam(sp.page) || "1", 10) || 1,
+  );
 
   const state: ShopFilterState = {
     q: readParam(sp.q)?.trim() || "",
@@ -62,6 +63,10 @@ export default async function ShopPage({
   ]);
 
   const { items, meta } = productsData;
+  const activeCategory = categories.find((c) => c.slug === state.category);
+  const title = state.q
+    ? `Results for “${state.q}”`
+    : (activeCategory?.name ?? "All Products");
 
   const paginationQuery: Record<string, string | undefined> = {
     q: state.q || undefined,
@@ -74,68 +79,69 @@ export default async function ShopPage({
 
   return (
     <ViewTransition enter="vt-fade-in" default="none">
-      <div className="mx-auto max-w-[1320px] px-3 py-6 sm:px-5 sm:py-8">
-      <div className="border-b border-border pb-4">
-        <p className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-          Collection
-        </p>
-        <h1 className="mt-1 text-2xl font-black tracking-tight uppercase sm:text-3xl">
-          {state.q ? `Search: ${state.q}` : "Shop All Pieces"}
-        </h1>
-      </div>
+      <div className="mx-auto max-w-330 px-3 pt-8 pb-14 sm:px-5 sm:pt-12">
+        <header className="mb-6 sm:mb-10">
+          <h1 className="text-3xl font-black tracking-tight text-balance sm:text-5xl">
+            {title}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Cash on Delivery available nationwide.
+          </p>
+        </header>
 
-      <div className="mt-5 flex flex-col gap-5 lg:flex-row lg:items-start">
-        <ShopSidebar state={state} categories={categories} />
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-10">
+          <ShopSidebar state={state} categories={categories} />
 
-        <div className="flex-1 min-w-0 space-y-4">
-          <ShopToolbar
-            state={state}
-            total={meta.total}
-            categories={categories}
-          />
+          <div className="min-w-0 flex-1 space-y-6">
+            <ShopToolbar
+              state={state}
+              total={meta.total}
+              categories={categories}
+            />
 
-          {productsData.error ? (
-            <InlineRetryBanner message="Could not load products right now. Please retry." />
-          ) : items.length > 0 ? (
-            <>
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
-                {items.map((product, idx) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    priority={idx < 2}
-                  />
-                ))}
+            {productsData.error ? (
+              <InlineRetryBanner message="Could not load products right now. Please retry." />
+            ) : items.length > 0 ? (
+              <>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-5 sm:gap-y-8 md:grid-cols-3">
+                  {items.map((product, idx) => (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      priority={idx < 2}
+                    />
+                  ))}
+                </div>
+
+                <Pagination
+                  page={meta.page}
+                  limit={meta.limit}
+                  total={meta.total}
+                  totalPages={meta.totalPages}
+                  basePath="/shop"
+                  query={paginationQuery}
+                />
+              </>
+            ) : (
+              <div className="rounded-2xl border border-black/15 bg-white px-6 py-20 text-center shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white">
+                <h2 className="text-xl font-extrabold text-black">
+                  No products match these filters
+                </h2>
+                <p className="mt-2 text-sm text-neutral-600">
+                  Remove a filter or try another search.
+                </p>
+                <Link
+                  href="/shop"
+                  prefetch={false}
+                  className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl border-[1.5px] border-black bg-black px-6 text-sm font-bold text-white transition-colors hover:bg-white hover:text-black"
+                >
+                  Clear filters
+                </Link>
               </div>
-
-              <Pagination
-                page={meta.page}
-                limit={meta.limit}
-                total={meta.total}
-                totalPages={meta.totalPages}
-                basePath="/shop"
-                query={paginationQuery}
-              />
-            </>
-          ) : (
-            <div className="border border-border bg-white px-6 py-16 text-center">
-              <h2 className="text-lg font-extrabold uppercase">
-                No matching products
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Try clearing one of your active filters or search another term.
-              </p>
-              <Link
-                href="/shop"
-                className="mt-5 inline-flex min-h-11 items-center justify-center bg-primary px-6 text-xs font-bold uppercase tracking-wider text-primary-foreground hover:bg-primary/90"
-              >
-                Reset Filters
-              </Link>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
-    </div>
     </ViewTransition>
   );
 }
