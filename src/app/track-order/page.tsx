@@ -160,7 +160,12 @@ function TrackOrderBody() {
 
   return (
     <>
-      <div className="no-print mx-auto max-w-3xl space-y-6 px-3 py-8 sm:px-5">
+      <div
+        className={cn(
+          receiptDto && "no-print",
+          "mx-auto max-w-3xl space-y-6 px-3 py-8 sm:px-5",
+        )}
+      >
         <div className="border-b border-black/15 pb-4">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-700">
             Order Status

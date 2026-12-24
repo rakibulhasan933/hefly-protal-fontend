@@ -139,7 +139,7 @@ export function ProductImageMagnifier({
               openLightbox();
             }
           }}
-          className="relative aspect-[4/5] w-full cursor-zoom-in overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50 select-none"
+          className="relative aspect-[4/5] w-full cursor-zoom-in overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50 select-none print:aspect-auto print:h-[110mm]"
         >
           <ShopImage
             src={activeImg?.url ?? null}
@@ -163,7 +163,7 @@ export function ProductImageMagnifier({
                 backgroundRepeat: "no-repeat",
               }}
               className={cn(
-                "pointer-events-none absolute top-0 left-0 z-20 hidden rounded-2xl border-2 border-black bg-white shadow-2xl transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:block",
+                "no-print pointer-events-none absolute top-0 left-0 z-20 hidden rounded-2xl border-2 border-black bg-white shadow-2xl transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:block",
                 hovering ? "opacity-100" : "opacity-0",
               )}
             />
@@ -180,7 +180,7 @@ export function ProductImageMagnifier({
           {activeImg && (
             <span
               className={cn(
-                "pointer-events-none absolute bottom-3 left-3 z-10 hidden items-center gap-1.5 rounded-full border border-black/15 bg-white/95 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-black shadow-xs transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:inline-flex",
+                "no-print pointer-events-none absolute bottom-3 left-3 z-10 hidden items-center gap-1.5 rounded-full border border-black/15 bg-white/95 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-black shadow-xs transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:inline-flex",
                 hovering && "opacity-0",
               )}
             >
@@ -198,7 +198,7 @@ export function ProductImageMagnifier({
                 openLightbox();
               }}
               aria-label="Open fullscreen image viewer"
-              className="absolute right-3 bottom-3 z-10 inline-flex size-11 items-center justify-center rounded-xl border border-black/15 bg-white/95 text-black shadow-xs transition-colors hover:border-black hover:bg-black hover:text-white"
+              className="no-print absolute right-3 bottom-3 z-10 inline-flex size-11 items-center justify-center rounded-xl border border-black/15 bg-white/95 text-black shadow-xs transition-colors hover:border-black hover:bg-black hover:text-white"
             >
               <Maximize2 className="size-4" strokeWidth={1.9} />
             </button>
@@ -208,7 +208,7 @@ export function ProductImageMagnifier({
 
       {/* Thumbnails */}
       {images.length > 1 && (
-        <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
+        <div className="no-print grid grid-cols-5 gap-2 sm:grid-cols-6">
           {images.map((img, idx) => (
             <button
               key={img.id}
@@ -242,7 +242,7 @@ export function ProductImageMagnifier({
           role="dialog"
           aria-modal="true"
           aria-label={`${productName} fullscreen image viewer`}
-          className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white"
+          className="no-print fixed inset-0 z-50 flex flex-col bg-black/95 text-white"
         >
           <div className="flex items-center justify-between border-b border-white/15 px-3 py-2.5 sm:px-5">
             <span className="text-xs font-bold uppercase tracking-wider tabular-nums">

@@ -466,7 +466,7 @@ export function ProductDetailClient({
               )}
             </div>
 
-            <div ref={ctaContainerRef} className="space-y-2.5">
+            <div ref={ctaContainerRef} className="no-print space-y-2.5">
               <div className="flex gap-2.5">
                 <div className="inline-flex shrink-0 items-center rounded-xl border border-black/25 bg-white">
                   <button
