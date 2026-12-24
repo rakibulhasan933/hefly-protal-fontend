@@ -32,6 +32,12 @@ export function ProductCard({
     router.prefetch(href);
   };
 
+  const prefetchOnIntent = () => {
+    if (prefetchedRef.current) return;
+    prefetchedRef.current = true;
+    router.prefetch(href);
+  };
+
   const totalStock = (product.variants ?? []).reduce(
     (sum, v) => sum + Math.max(0, v.stockQty),
     0,
@@ -49,6 +55,8 @@ export function ProductCard({
         <Link
           href={href}
           prefetch={false}
+          onTouchStart={prefetchOnIntent}
+          onFocus={prefetchOnIntent}
           className="relative block h-full w-full touch-manipulation"
           aria-label={product.name}
         >
@@ -105,6 +113,8 @@ export function ProductCard({
           <Link
             href={href}
             prefetch={false}
+            onTouchStart={prefetchOnIntent}
+            onFocus={prefetchOnIntent}
             className="line-clamp-2 text-sm font-bold leading-snug text-black hover:underline sm:text-[15px]"
           >
             {product.name}
@@ -125,6 +135,8 @@ export function ProductCard({
         <Link
           href={href}
           prefetch={false}
+          onTouchStart={prefetchOnIntent}
+          onFocus={prefetchOnIntent}
           className={cn(
             "inline-flex min-h-11 w-full items-center justify-center rounded-xl border-[1.5px] border-black px-4 text-xs font-extrabold uppercase tracking-wider transition-colors duration-200 touch-manipulation",
             isSoldOut

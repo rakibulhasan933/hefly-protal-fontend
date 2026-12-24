@@ -144,7 +144,6 @@ export default async function ProductPage({
                 <li key={c.href} className="flex items-center gap-2">
                   <Link
                     href={c.href}
-                    prefetch={false}
                     className="hover:text-foreground hover:underline"
                   >
                     {c.label}

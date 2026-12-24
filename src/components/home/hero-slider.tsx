@@ -94,7 +94,6 @@ export function HeroSlider({
             </h1>
             <Link
               href="/shop"
-              prefetch={false}
               className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border-[1.5px] border-black bg-black px-6 text-sm font-bold text-white transition-colors hover:bg-white hover:text-black"
             >
               Shop Collection
@@ -222,7 +221,6 @@ export function HeroSlider({
             ) : null}
             <Link
               href={active.linkUrl || "/shop"}
-              prefetch={false}
               className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border-[1.5px] border-white bg-white px-5 text-sm font-extrabold text-black transition-colors hover:bg-black hover:text-white"
             >
               {active.ctaLabel || "Shop Now"}

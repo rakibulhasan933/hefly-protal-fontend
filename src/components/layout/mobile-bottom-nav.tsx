@@ -17,7 +17,6 @@ export function MobileBottomNav() {
     >
       <Link
         href="/"
-        prefetch={false}
         className={cn(
           "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors",
           pathname === "/" ? "text-black" : "text-neutral-700 hover:text-black",
@@ -29,7 +28,6 @@ export function MobileBottomNav() {
 
       <Link
         href="/shop"
-        prefetch={false}
         className={cn(
           "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors",
           pathname.startsWith("/shop")
@@ -57,7 +55,6 @@ export function MobileBottomNav() {
 
       <Link
         href="/track-order"
-        prefetch={false}
         className={cn(
           "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors",
           pathname.startsWith("/track")

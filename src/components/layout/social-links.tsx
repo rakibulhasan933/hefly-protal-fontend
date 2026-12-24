@@ -141,13 +141,58 @@ function WhatsappBrandTile({ className }: { className?: string }) {
   );
 }
 
+function FacebookMonoIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
+      <path d="M13.5 21v-7.5h2.5l.38-2.92H13.5V8.72c0-.84.23-1.42 1.44-1.42h1.55V4.68c-.27-.04-1.18-.12-2.25-.12-2.23 0-3.75 1.36-3.75 3.86v2.16H8v2.92h2.49V21h3.01Z" />
+    </svg>
+  );
+}
+
+function InstagramMonoIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="1.9">
+      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function TikTokMonoIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
+      <path d="M14.8 4.2c.38 1.92 1.47 3.38 3.38 4.02.63.2 1.28.3 1.92.3v2.75c-1.56 0-3.03-.46-4.3-1.28v5.77a5.6 5.6 0 1 1-4.86-5.56v2.92a2.75 2.75 0 1 0 1.94 2.64V4.2h1.92Z" />
+    </svg>
+  );
+}
+
+function YouTubeMonoIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="1.85">
+      <rect x="3" y="6" width="18" height="12" rx="3.5" />
+      <path d="m10 9.5 5 2.5-5 2.5v-5Z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function WhatsappMonoIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
+      <path d="M12 3.8a8.15 8.15 0 0 0-7.03 12.29l-1.07 3.9 4-1.05A8.15 8.15 0 1 0 12 3.8Zm4.75 11.5c-.2.55-1.15 1.06-1.6 1.13-.42.06-.95.09-1.53-.1-.35-.11-.81-.26-1.38-.51-2.44-1.05-4.03-3.52-4.15-3.68-.12-.17-.99-1.32-.99-2.52 0-1.2.63-1.79.85-2.03.22-.24.48-.3.64-.3h.47c.15 0 .35-.06.55.42.2.48.68 1.67.74 1.79.06.12.1.26.02.42-.08.16-.12.26-.25.41-.12.15-.26.32-.37.43-.12.12-.25.25-.11.49.15.25.64 1.06 1.38 1.72.95.84 1.74 1.11 1.99 1.23.24.13.38.1.52-.06.15-.16.61-.71.77-.95.16-.25.33-.21.55-.12.22.08 1.42.67 1.66.79.24.12.4.18.46.28.06.1.06.6-.14 1.15Z" />
+    </svg>
+  );
+}
+
 export function SocialLinks({
   contact,
   variant = "compact",
+  responsiveFooter = false,
   className,
 }: {
   contact: ShopContact;
   variant?: "compact" | "labeled";
+  responsiveFooter?: boolean;
   className?: string;
 }) {
   const waHref = buildWhatsappHref(contact.whatsappUrl, contact.whatsappNumber);
@@ -159,6 +204,7 @@ export function SocialLinks({
           label: "Facebook",
           href: contact.facebookUrl.trim(),
           Icon: FacebookBrandTile,
+          MonoIcon: FacebookMonoIcon,
         }
       : null,
     contact.instagramUrl?.trim()
@@ -167,6 +213,7 @@ export function SocialLinks({
           label: "Instagram",
           href: contact.instagramUrl.trim(),
           Icon: InstagramBrandTile,
+          MonoIcon: InstagramMonoIcon,
         }
       : null,
     contact.tiktokUrl?.trim()
@@ -175,6 +222,7 @@ export function SocialLinks({
           label: "TikTok",
           href: contact.tiktokUrl.trim(),
           Icon: TikTokBrandTile,
+          MonoIcon: TikTokMonoIcon,
         }
       : null,
     contact.youtubeUrl?.trim()
@@ -183,6 +231,7 @@ export function SocialLinks({
           label: "YouTube",
           href: contact.youtubeUrl.trim(),
           Icon: YouTubeBrandTile,
+          MonoIcon: YouTubeMonoIcon,
         }
       : null,
     waHref
@@ -191,6 +240,7 @@ export function SocialLinks({
           label: "WhatsApp",
           href: waHref,
           Icon: WhatsappBrandTile,
+          MonoIcon: WhatsappMonoIcon,
         }
       : null,
   ].filter(
@@ -201,14 +251,21 @@ export function SocialLinks({
       label: string;
       href: string;
       Icon: ({ className }: { className?: string }) => React.JSX.Element;
+      MonoIcon: ({ className }: { className?: string }) => React.JSX.Element;
     } => item !== null && /^https?:\/\/.+/i.test(item.href),
   );
 
   if (items.length === 0) return null;
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-2.5", className)}>
-      {items.map(({ key, label, href, Icon }) => (
+    <div
+      className={cn(
+        "flex flex-wrap items-center",
+        responsiveFooter ? "gap-3 md:gap-2.5" : "gap-2.5",
+        className,
+      )}
+    >
+      {items.map(({ key, label, href, Icon, MonoIcon }) => (
         <a
           key={key}
           href={href}
@@ -217,18 +274,31 @@ export function SocialLinks({
           aria-label={label}
           title={label}
           className={cn(
-            "inline-flex items-center justify-center transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black",
-            variant === "compact"
-              ? "size-9 rounded-lg"
-              : "min-h-11 gap-2.5 rounded-xl border border-black/15 bg-white px-3.5 text-xs font-bold uppercase tracking-wider text-black hover:border-black",
+            "inline-flex items-center justify-center transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black",
+            responsiveFooter
+              ? "max-md:size-10 max-md:rounded-full max-md:border max-md:border-black/25 max-md:bg-white/60 max-md:text-black max-md:hover:bg-black max-md:hover:text-white max-md:hover:border-black md:size-9 md:rounded-lg md:hover:-translate-y-0.5 md:hover:shadow-md"
+              : variant === "compact"
+                ? "size-9 rounded-lg hover:-translate-y-0.5 hover:shadow-md"
+                : "min-h-11 gap-2.5 rounded-xl border border-black/15 bg-white px-3.5 text-xs font-bold uppercase tracking-wider text-black hover:border-black hover:-translate-y-0.5 hover:shadow-md",
           )}
         >
-          <Icon
-            className={
-              variant === "compact" ? "size-9 rounded-lg" : "size-6 rounded-md shrink-0"
-            }
-          />
-          {variant === "labeled" && <span>{label}</span>}
+          {responsiveFooter ? (
+            <>
+              <MonoIcon className="size-4.5 md:hidden" />
+              <Icon className="hidden size-9 rounded-lg md:block" />
+            </>
+          ) : (
+            <>
+              <Icon
+                className={
+                  variant === "compact"
+                    ? "size-9 rounded-lg"
+                    : "size-6 rounded-md shrink-0"
+                }
+              />
+              {variant === "labeled" && <span>{label}</span>}
+            </>
+          )}
         </a>
       ))}
     </div>

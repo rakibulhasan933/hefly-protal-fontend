@@ -271,7 +271,6 @@ export function ProductDetailClient({
               {product.category && (
                 <Link
                   href={`/shop?category=${encodeURIComponent(product.category.slug)}`}
-                  prefetch={false}
                   className="inline-block text-xs font-bold uppercase tracking-wider text-neutral-600 hover:text-black hover:underline"
                 >
                   {product.category.name}

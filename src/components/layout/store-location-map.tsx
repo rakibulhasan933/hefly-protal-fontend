@@ -65,11 +65,13 @@ export function StoreLocationMap({
   heightClass = "h-[140px] sm:h-[155px]",
   className,
   fallbackCard = false,
+  mobileHideWhenDisabled = false,
 }: {
   contact: PublicSettingsDto["shopContact"];
   heightClass?: string;
   className?: string;
   fallbackCard?: boolean;
+  mobileHideWhenDisabled?: boolean;
 }) {
   const safeEmbedUrl = contact.mapEnabled
     ? getSafeGoogleMapsEmbedUrl(contact.mapEmbedUrl)
@@ -89,6 +91,7 @@ export function StoreLocationMap({
       <div
         className={cn(
           "rounded-2xl border border-black/15 bg-white p-4 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)]",
+          mobileHideWhenDisabled && "hidden md:block",
           className,
         )}
       >

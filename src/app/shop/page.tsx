@@ -132,7 +132,6 @@ export default async function ShopPage({
                 </p>
                 <Link
                   href="/shop"
-                  prefetch={false}
                   className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl border-[1.5px] border-black bg-black px-6 text-sm font-bold text-white transition-colors hover:bg-white hover:text-black"
                 >
                   Clear filters

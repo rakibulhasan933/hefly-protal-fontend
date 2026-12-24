@@ -56,6 +56,7 @@ type FilterProps = {
   state: ShopFilterState;
   categories: CategoryPublicDto[];
   onUpdate: (patch: Partial<ShopFilterState>) => void;
+  disabled?: boolean;
 };
 
 function buildShopHref(state: Partial<ShopFilterState>): string {
@@ -94,7 +95,7 @@ function Group({
   );
 }
 
-function FilterGroups({ state, categories, onUpdate }: FilterProps) {
+function FilterGroups({ state, categories, onUpdate, disabled = false }: FilterProps) {
   const options = [
     { id: "all", slug: "", name: "All Categories" },
     ...categories,
@@ -107,6 +108,7 @@ function FilterGroups({ state, categories, onUpdate }: FilterProps) {
         type="button"
         role="switch"
         aria-checked={state.inStock}
+        disabled={disabled}
         onClick={() => onUpdate({ inStock: !state.inStock, page: 1 })}
         className="flex min-h-14 w-full items-center justify-between border-b border-black/15 px-4 text-sm font-extrabold"
       >
@@ -136,6 +138,7 @@ function FilterGroups({ state, categories, onUpdate }: FilterProps) {
                 key={cat.id}
                 type="button"
                 aria-pressed={active}
+                disabled={disabled}
                 onClick={() => onUpdate({ category: cat.slug, page: 1 })}
                 className="group/row flex min-h-11 items-center gap-3 text-left text-sm"
               >
@@ -174,6 +177,7 @@ function FilterGroups({ state, categories, onUpdate }: FilterProps) {
                 key={sz}
                 type="button"
                 aria-pressed={active}
+                disabled={disabled}
                 onClick={() => onUpdate({ size: active ? "" : sz, page: 1 })}
                 className={cn(
                   "h-11 rounded-lg border text-sm font-bold transition-colors",
@@ -198,6 +202,7 @@ function FilterGroups({ state, categories, onUpdate }: FilterProps) {
                 key={name}
                 type="button"
                 aria-pressed={active}
+                disabled={disabled}
                 onClick={() =>
                   onUpdate({ colour: active ? "" : name, page: 1 })
                 }
@@ -241,6 +246,7 @@ export function ShopSidebar({
   categories: CategoryPublicDto[];
 }) {
   const router = useRouter();
+  const [isPending, startTransition] = React.useTransition();
   const count = [
     state.q,
     state.category,
@@ -262,8 +268,9 @@ export function ShopSidebar({
         {count > 0 && (
           <button
             type="button"
-            onClick={() => router.push("/shop")}
-            className="min-h-11 text-xs font-bold underline underline-offset-4"
+            onClick={() => startTransition(() => router.push("/shop"))}
+            disabled={isPending}
+            className="min-h-11 text-xs font-bold underline underline-offset-4 disabled:opacity-50"
           >
             Reset
           </button>
@@ -273,8 +280,9 @@ export function ShopSidebar({
         <FilterGroups
           state={state}
           categories={categories}
+          disabled={isPending}
           onUpdate={(patch) =>
-            router.push(buildShopHref({ ...state, ...patch }))
+            startTransition(() => router.push(buildShopHref({ ...state, ...patch })))
           }
         />
       </div>
@@ -293,15 +301,16 @@ export function ShopToolbar({
 }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [isPending, startTransition] = React.useTransition();
 
   const update = (patch: Partial<ShopFilterState>) => {
     setMobileOpen(false);
-    router.push(buildShopHref({ ...state, ...patch }));
+    startTransition(() => router.push(buildShopHref({ ...state, ...patch })));
   };
 
   const clear = () => {
     setMobileOpen(false);
-    router.push("/shop");
+    startTransition(() => router.push("/shop"));
   };
 
   const categoryName =
@@ -339,6 +348,7 @@ export function ShopToolbar({
                 <FilterGroups
                   state={state}
                   categories={categories}
+                  disabled={isPending}
                   onUpdate={update}
                 />
               </div>
@@ -352,6 +362,7 @@ export function ShopToolbar({
 
         <Select
           value={state.sort}
+            disabled={isPending}
           onValueChange={(val) => {
             if (val && (SHOP_SORT_OPTIONS as readonly string[]).includes(val)) {
               update({ sort: val as ShopSortOption, page: 1 });

@@ -29,7 +29,6 @@ function Heading({ title, href }: { title: string; href?: string }) {
       {href && (
         <Link
           href={href}
-          prefetch={false}
           className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-black/15 bg-white px-4 text-xs font-extrabold uppercase tracking-wider text-black transition-colors hover:border-black hover:bg-black hover:text-white"
         >
           View all <ArrowRight className="size-4" />
@@ -134,7 +133,6 @@ export default async function HomePage() {
                 <Link
                   key={c.id}
                   href={`/shop?category=${encodeURIComponent(c.slug)}`}
-                  prefetch={false}
                   className="group rounded-2xl border border-black/15 bg-white p-2 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white transition-all duration-300 hover:-translate-y-0.5 hover:border-black hover:shadow-[0_16px_34px_-12px_rgba(0,0,0,0.18)]"
                 >
                   <div className="relative h-48 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50 sm:h-64">
@@ -205,7 +203,6 @@ export default async function HomePage() {
                   </figcaption>
                   <Link
                     href={`/product/${v.product.slug}`}
-                    prefetch={false}
                     className="flex items-center gap-3 border-t border-black/10 pt-3 text-xs hover:underline"
                   >
                     <span className="relative size-12 shrink-0 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
@@ -260,7 +257,6 @@ export default async function HomePage() {
                       ? `/product/${encodeURIComponent(item.productSlug)}`
                       : "/shop"
                   }
-                  prefetch={false}
                   className="rounded-2xl border border-black/15 bg-white p-2 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white transition-all duration-300 hover:-translate-y-0.5 hover:border-black hover:shadow-[0_16px_34px_-12px_rgba(0,0,0,0.18)]"
                 >
                   <div className="hefly-card-media relative aspect-square overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">

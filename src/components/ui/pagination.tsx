@@ -96,7 +96,6 @@ export function Pagination({
         <Link
           key={ariaLabel}
           href={resolvedHref}
-          prefetch={false}
           aria-label={ariaLabel}
           className={baseClass}
         >

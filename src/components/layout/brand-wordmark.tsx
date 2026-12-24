@@ -13,12 +13,14 @@ export function BrandWordmark({
   className,
   imageClassName,
   subtitle,
+  splitAccentOnMobile = false,
 }: {
   name: string;
   logoUrl?: string | null;
   className?: string;
   imageClassName?: string;
   subtitle?: string | null;
+  splitAccentOnMobile?: boolean;
 }) {
   const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
   const cleanLogo = logoUrl?.trim() || null;
@@ -65,18 +67,32 @@ export function BrandWordmark({
             />
             <path
               transform="translate(367 0)"
+              className={
+                splitAccentOnMobile ? "fill-[#1E3A5F] md:fill-current" : undefined
+              }
               d="M30 0H118V19H30Q22 19 22 27V42H106V60H22V100H0V28Q0 0 30 0Z"
             />
             <path
               transform="translate(533 0)"
+              className={
+                splitAccentOnMobile ? "fill-[#1E3A5F] md:fill-current" : undefined
+              }
               d="M0 0H22V73Q22 81 30 81H112V100H30Q0 100 0 72Z"
             />
             <path
               transform="translate(687 0)"
+              className={
+                splitAccentOnMobile ? "fill-[#1E3A5F] md:fill-current" : undefined
+              }
               d="M0 0H28L69 41L110 0H138L80 58V100H58V58Z"
             />
           </g>
         </svg>
+      ) : splitAccentOnMobile ? (
+        <span className="font-sans whitespace-nowrap text-2xl font-black uppercase tracking-[0.22em]">
+          <span className="text-black">{name.slice(0, 2)}</span>
+          <span className="text-[#1E3A5F] md:text-black">{name.slice(2)}</span>
+        </span>
       ) : (
         <span className="font-sans whitespace-nowrap text-xl font-black uppercase tracking-[0.22em] text-black sm:text-2xl">
           {name}

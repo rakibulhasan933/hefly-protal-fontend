@@ -201,7 +201,6 @@ export function AiAssistant({ enabled }: { enabled: boolean }) {
                       <Link
                         key={prod.id}
                         href={`/product/${prod.slug}`}
-                        prefetch={false}
                         onClick={() => setOpen(false)}
                         className="flex min-h-14 items-center gap-2.5 rounded-xl border border-black/15 bg-white p-2 transition-colors hover:border-black"
                       >

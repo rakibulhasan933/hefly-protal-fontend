@@ -89,6 +89,7 @@ export function Navbar({
   React.useEffect(() => {
     if (!isSearchOpen) return;
     let active = true;
+    const controller = new AbortController();
     const t = window.setTimeout(async () => {
       setLoading(true);
       try {
@@ -96,6 +97,7 @@ export function Navbar({
         sp.set("limit", "8");
         const res = await shopProxyFetch<SearchSuggestResponseDto>(
           `/search/suggest?${sp}`,
+          { signal: controller.signal },
         );
         if (active) setData(res);
       } catch {
@@ -107,6 +109,7 @@ export function Navbar({
     return () => {
       active = false;
       window.clearTimeout(t);
+      controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSearchOpen, query, category, inStock]);
@@ -177,7 +180,6 @@ export function Navbar({
 
           <Link
             href="/"
-            prefetch={false}
             aria-label={displayBrand}
             className="absolute left-1/2 -translate-x-1/2"
           >
@@ -201,7 +203,6 @@ export function Navbar({
             </button>
             <Link
               href="/track-order"
-              prefetch={false}
               aria-label="Track order"
               className={cn(
                 UTILITY_BTN,
@@ -240,7 +241,6 @@ export function Navbar({
               <Link
                 key={n.href}
                 href={n.href}
-                prefetch={false}
                 className={cn(
                   "relative py-2.5 text-sm font-bold transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-black after:transition-transform after:duration-200",
                   active
@@ -265,7 +265,6 @@ export function Navbar({
                 <Link
                   key={n.href}
                   href={n.href}
-                  prefetch={false}
                   onClick={() => setMenuPath(null)}
                   className="flex min-h-12 items-center justify-between border-b border-black/10 px-4 text-sm font-bold text-black transition-colors last:border-b-0 hover:bg-[#cde3fe]/45"
                 >
@@ -368,7 +367,6 @@ export function Navbar({
                   <Link
                     key={p.id}
                     href={`/product/${p.slug}`}
-                    prefetch={false}
                     onClick={closeSearch}
                     className="flex items-center gap-3 rounded-xl border border-black/15 bg-white p-2 transition-colors hover:border-black"
                   >
@@ -400,7 +398,6 @@ export function Navbar({
 
               <Link
                 href={resultsHref}
-                prefetch={false}
                 onClick={closeSearch}
                 className="mt-4 flex min-h-11 items-center justify-between rounded-xl border-[1.5px] border-black bg-black px-4 text-sm font-bold text-white transition-colors hover:bg-white hover:text-black"
               >
