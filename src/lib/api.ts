@@ -118,7 +118,8 @@ async function serverFetchJson<T>(
   options?: { revalidate?: number | false },
 ): Promise<T | null> {
   const base = getServerApiBaseUrl();
-  const url = `${base}/api/v1${path.startsWith("/") ? path : `/${path}`}`;
+  // const url = `${base}/api/v1${path.startsWith("/") ? path : `/${path}`}`;
+  const url = `https://api.hefly.shop/api/v1${path.startsWith("/") ? path : `/${path}`}`;
 
   try {
     const res = await fetch(url, {
