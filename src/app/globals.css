@@ -214,6 +214,11 @@
   body > footer {
     display: none !important;
   }
+  .receipt-sheet {
+    font-family:
+      var(--font-sans), "Noto Sans Bengali", "Nirmala UI", "Kalpurush",
+      "SolaimanLipi", "Bangla Sangam MN", sans-serif;
+  }
   .exec-table {
     width: 100%;
     table-layout: fixed;
