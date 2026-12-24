@@ -5,6 +5,7 @@ import {
   type CategoryPublicDto,
   type HomeContentDto,
   type PaginatedProductsResponseDto,
+  type ProductCardDto,
   type ProductDetailDto,
   type ProductReviewsResponseDto,
   type PublicSettingsDto,
@@ -45,6 +46,8 @@ export function getServerApiBaseUrl(): string {
     "http://127.0.0.1:3000";
   return raw.replace(/\/+$/, "");
 }
+
+export const SHOP_REVALIDATE_SECONDS = 600;
 
 export const DEFAULT_PUBLIC_SETTINGS: PublicSettingsDto = {
   deliveryCharges: {
@@ -142,8 +145,8 @@ export async function fetchPublicSettings(options?: {
   revalidate?: number | false;
 }): Promise<PublicSettingsDto> {
   const data = await serverFetchJson<PublicSettingsDto>("/settings/public", {
-    revalidate: options?.revalidate ?? 60,
-    // This is a public settings endpoint, so we can cache it for 60 seconds.
+    revalidate: options?.revalidate ?? SHOP_REVALIDATE_SECONDS,
+    // This is a public settings endpoint, so we can cache it for 10 minutes.
   });
   return data ?? DEFAULT_PUBLIC_SETTINGS;
 }
@@ -157,9 +160,110 @@ export async function fetchHomeContent(): Promise<HomeContentDto> {
 
 export async function fetchPublicCategories(): Promise<CategoryPublicDto[]> {
   const data = await serverFetchJson<CategoryPublicDto[]>("/categories", {
-    revalidate: 60,
+    revalidate: SHOP_REVALIDATE_SECONDS,
   });
   return data ?? [];
+}
+
+/**
+ * A cached slice of the whole catalogue so the shop page can filter, sort and
+ * paginate in the browser instead of waiting on the backend for every click.
+ */
+export interface ShopCatalog {
+  products: ProductCardDto[];
+  sortOrderIds: Record<ShopSortOption, string[]>;
+  categorySlugsByProductId: Record<string, string[]>;
+  /** False when the catalogue is too large (or partially unreachable) to snapshot. */
+  complete: boolean;
+}
+
+const CATALOG_PAGE_LIMIT = 48;
+const CATALOG_MAX_PRODUCTS = 480;
+
+async function fetchCatalogPage(
+  params: URLSearchParams,
+): Promise<PaginatedProductsResponseDto | null> {
+  return serverFetchJson<PaginatedProductsResponseDto>(
+    `/products?${params.toString()}`,
+    { revalidate: SHOP_REVALIDATE_SECONDS },
+  );
+}
+
+async function fetchAllProductsForQuery(base: Record<string, string>): Promise<{
+  items: ProductCardDto[];
+  complete: boolean;
+}> {
+  const firstParams = new URLSearchParams({
+    ...base,
+    limit: String(CATALOG_PAGE_LIMIT),
+  });
+  const first = await fetchCatalogPage(firstParams);
+  if (!first) return { items: [], complete: false };
+
+  const total = first.meta.total;
+  if (total > CATALOG_MAX_PRODUCTS) {
+    return { items: first.items, complete: false };
+  }
+
+  const pageCount = Math.min(
+    first.meta.totalPages,
+    Math.ceil(CATALOG_MAX_PRODUCTS / CATALOG_PAGE_LIMIT),
+  );
+  if (pageCount <= 1) {
+    return { items: first.items, complete: first.items.length >= total };
+  }
+
+  const rest = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, idx) => {
+      const params = new URLSearchParams(firstParams);
+      params.set("page", String(idx + 2));
+      return fetchCatalogPage(params);
+    }),
+  );
+  const items = [first, ...rest].flatMap((page) => page?.items ?? []);
+  return { items, complete: items.length >= total };
+}
+
+export async function fetchShopCatalog(): Promise<ShopCatalog> {
+  const [categories, newest, bestSelling, topRated, biggestDiscount] =
+    await Promise.all([
+      fetchPublicCategories(),
+      fetchAllProductsForQuery({ sort: "newest" }),
+      fetchAllProductsForQuery({ sort: "best_selling" }),
+      fetchAllProductsForQuery({ sort: "top_rated" }),
+      fetchAllProductsForQuery({ sort: "biggest_discount" }),
+    ]);
+
+  const categoryResults = await Promise.all(
+    categories.map(async (category) => ({
+      slug: category.slug,
+      result: await fetchAllProductsForQuery({
+        sort: "newest",
+        category: category.slug,
+      }),
+    })),
+  );
+
+  const categorySlugsByProductId: Record<string, string[]> = {};
+  for (const { slug, result } of categoryResults) {
+    for (const product of result.items) {
+      (categorySlugsByProductId[product.id] ??= []).push(slug);
+    }
+  }
+
+  return {
+    products: newest.items,
+    sortOrderIds: {
+      newest: newest.items.map((product) => product.id),
+      best_selling: bestSelling.items.map((product) => product.id),
+      top_rated: topRated.items.map((product) => product.id),
+      biggest_discount: biggestDiscount.items.map((product) => product.id),
+    },
+    categorySlugsByProductId,
+    complete:
+      newest.complete &&
+      categoryResults.every(({ result }) => result.complete),
+  };
 }
 
 export interface ShopProductsQuery {
@@ -195,7 +299,7 @@ export async function fetchPublicProducts(
 
   const data = await serverFetchJson<PaginatedProductsResponseDto>(
     `/products?${sp.toString()}`,
-    { revalidate: false },
+    { revalidate: SHOP_REVALIDATE_SECONDS },
   );
   if (!data) {
     return {
