@@ -11,13 +11,10 @@ import type { CategoryPublicDto, PublicSettingsDto } from "@/lib/contracts";
 import { BrandWordmark } from "./brand-wordmark";
 
 const QUICK_LINKS = [
-  ["/shop", "Shop All"],
-  ["/track-order", "Track Order"],
   ["/about", "About Us"],
   ["/delivery", "Delivery Policy"],
   ["/returns-policy", "Exchange & Return Policy"],
   ["/privacy", "Privacy Policy"],
-  ["/contact", "Contact Us"],
 ] as const;
 
 export function Footer({
@@ -38,8 +35,7 @@ export function Footer({
     whatsappUrl,
   } = contact;
   const displayBrand = formatBrandWordmark(brand?.siteName || brandName);
-  const tagline =
-    brand?.siteTagline?.trim() || "WEAR BETTER · LIVE BOLDER";
+  const tagline = brand?.siteTagline?.trim() || "WEAR BETTER · LIVE BOLDER";
   const description =
     "Everyday menswear for Bangladeshi men — quality fabric, right fit, Cash on Delivery all over Bangladesh.";
   const waHref = buildWhatsappHref(whatsappUrl, whatsappNumber);
@@ -130,9 +126,7 @@ export function Footer({
                   className="inline-flex items-center gap-2 font-semibold text-black hover:underline"
                 >
                   <WhatsappGlyph className="size-4 shrink-0" />
-                  <span className="md:hidden">
-                    WhatsApp: {whatsappNumber}
-                  </span>
+                  <span className="md:hidden">WhatsApp: {whatsappNumber}</span>
                   <span className="hidden md:inline">WhatsApp Support</span>
                 </a>
               )}
@@ -169,10 +163,7 @@ export function Footer({
               </Link>
               {businessHours && (
                 <p className="hidden items-start gap-2 md:flex">
-                  <Clock
-                    className="mt-0.5 size-4 shrink-0"
-                    strokeWidth={1.8}
-                  />
+                  <Clock className="mt-0.5 size-4 shrink-0" strokeWidth={1.8} />
                   <span>{businessHours}</span>
                 </p>
               )}
