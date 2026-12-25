@@ -1,50 +1,56 @@
 import type { Metadata } from "next";
 import { PageShell, Row } from "@/components/layout/page-shell";
-import { fetchPublicSettings } from "@/lib/api";
-import { formatBdtPaisa } from "@/lib/contracts";
 
 export const metadata: Metadata = {
   title: "Delivery Policy",
-  description: "Nationwide delivery charges and timelines across Bangladesh.",
+  description:
+    "HeFly offers nationwide delivery across Bangladesh through courier services.",
 };
 
-export default async function DeliveryPolicyPage() {
-  const { deliveryCharges: d, shopContact } = await fetchPublicSettings();
-  const zones = [
-    {
-      name: "Inside Dhaka",
-      price: d.insideDhakaPaisa,
-      time: "Estimated 24–48 hours after phone confirmation.",
-    },
-    {
-      name: "Outside Dhaka",
-      price: d.outsideDhakaPaisa,
-      time: "Estimated 3–5 business days via courier.",
-    },
-  ];
+const DELIVERY_TERMS = [
+  {
+    label: "Order Confirmation",
+    text: "Our team may contact you to confirm your order before dispatch.",
+  },
+  {
+    label: "Delivery Time",
+    text: "Delivery time depends on your location and courier service.",
+  },
+  {
+    label: "Delivery Charge",
+    text: "Charges vary depending on the delivery location and will be communicated before confirmation.",
+  },
+  {
+    label: "Payment",
+    text: "Cash on Delivery (COD) is available.",
+  },
+] as const;
+
+export default function DeliveryPolicyPage() {
   return (
-    <PageShell
-      title="Delivery policy"
-      intro="Charges and timelines across Bangladesh."
-    >
-      {zones.map((z) => (
-        <Row key={z.name} title={z.name}>
-          <p className="text-3xl font-black tabular-nums">
-            {formatBdtPaisa(z.price)}
-          </p>
-          <p>{z.time}</p>
-        </Row>
-      ))}
-      <Row title="Good to know">
-        {d.freeDeliveryThresholdPaisa ? (
-          <p className="font-bold">
-            Free nationwide delivery applies automatically on orders over{" "}
-            {formatBdtPaisa(d.freeDeliveryThresholdPaisa)}.
-          </p>
-        ) : null}
+    <PageShell intro="Shipping & Delivery" title="Delivery Policy">
+      <Row title="Nationwide Delivery">
         <p>
-          Cash on Delivery orders may require a quick verification call from{" "}
-          <strong>{shopContact.hotline}</strong> before dispatch.
+          HeFly offers nationwide delivery across Bangladesh through courier
+          services.
+        </p>
+      </Row>
+
+      <Row title="Delivery Details">
+        <ul className="list-disc space-y-2.5 pl-5 marker:text-black">
+          {DELIVERY_TERMS.map((item) => (
+            <li key={item.label}>
+              <strong className="font-bold text-black">{item.label}:</strong>{" "}
+              {item.text}
+            </li>
+          ))}
+        </ul>
+      </Row>
+
+      <Row title="Order Accuracy">
+        <p>
+          Please provide accurate contact details and a complete delivery
+          address when placing your order.
         </p>
       </Row>
     </PageShell>

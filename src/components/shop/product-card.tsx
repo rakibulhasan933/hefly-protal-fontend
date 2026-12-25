@@ -1,9 +1,5 @@
-"use client";
-
-import { useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ShopImage } from "@/components/shop/shop-image";
 import { formatBdtPaisa, type ProductCardDto } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
 
@@ -14,29 +10,7 @@ export function ProductCard({
   product: ProductCardDto;
   priority?: boolean;
 }) {
-  const router = useRouter();
-  const prefetchedRef = useRef(false);
   const href = `/product/${product.slug}`;
-
-  const handleDesktopHoverPrefetch = (
-    e: React.PointerEvent<HTMLElement>,
-  ) => {
-    if (prefetchedRef.current || e.pointerType !== "mouse") return;
-    if (
-      typeof window !== "undefined" &&
-      !window.matchMedia("(hover: hover) and (pointer: fine)").matches
-    ) {
-      return;
-    }
-    prefetchedRef.current = true;
-    router.prefetch(href);
-  };
-
-  const prefetchOnIntent = () => {
-    if (prefetchedRef.current) return;
-    prefetchedRef.current = true;
-    router.prefetch(href);
-  };
 
   const totalStock = (product.variants ?? []).reduce(
     (sum, v) => sum + Math.max(0, v.stockQty),
@@ -47,38 +21,48 @@ export function ProductCard({
   const isLowStock = !isSoldOut && hasVariants && totalStock <= 5;
 
   return (
-    <article
-      onPointerEnter={handleDesktopHoverPrefetch}
-      className="group flex break-inside-avoid flex-col rounded-2xl border border-black/15 bg-white p-2 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white transition-all duration-300 hover:-translate-y-0.5 hover:border-black hover:shadow-[0_16px_34px_-12px_rgba(0,0,0,0.18)]"
-    >
+    <article className="group flex break-inside-avoid flex-col rounded-2xl border border-black/15 bg-white p-2 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white transition-all duration-300 hover:-translate-y-0.5 hover:border-black hover:shadow-[0_16px_34px_-12px_rgba(0,0,0,0.18)]">
       <div className="relative aspect-4/5 w-full overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
         <Link
           href={href}
           prefetch={false}
-          onTouchStart={prefetchOnIntent}
-          onFocus={prefetchOnIntent}
           className="relative block h-full w-full touch-manipulation"
           aria-label={product.name}
         >
-          <ShopImage
-            src={product.primaryImageUrl}
-            alt={product.primaryImageAlt || product.name}
-            fill
-            quality={75}
-            priority={priority}
-            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
-            className="object-cover object-top transition-transform duration-700 ease-out motion-safe:group-hover:scale-105"
-          />
+          {product.primaryImageUrl ? (
+            <Image
+              src={product.primaryImageUrl}
+              alt={product.primaryImageAlt || product.name}
+              fill
+              quality={70}
+              loading={priority ? "eager" : "lazy"}
+              decoding="async"
+              sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
+              className="object-cover object-top transition-transform duration-700 ease-out motion-safe:group-hover:scale-105"
+            />
+          ) : (
+            <div
+              role="img"
+              aria-label={product.name}
+              className="flex h-full w-full items-center justify-center bg-background text-xs font-extrabold uppercase tracking-widest text-muted-foreground select-none"
+            >
+              Hefly
+            </div>
+          )}
 
           {product.secondaryImageUrl && (
-            <ShopImage
-              src={product.secondaryImageUrl}
-              alt={`${product.name} alternate view`}
-              fill
-              quality={75}
-              sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
-              className="hidden object-cover object-top opacity-0 transition-opacity duration-500 [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
-            />
+            <span className="hidden md:block">
+              <Image
+                src={product.secondaryImageUrl}
+                alt={`${product.name} alternate view`}
+                fill
+                quality={70}
+                loading="lazy"
+                decoding="async"
+                sizes="(max-width: 1024px) 31vw, 24vw"
+                className="object-cover object-top opacity-0 transition-opacity duration-500 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
+              />
+            </span>
           )}
         </Link>
 
@@ -113,8 +97,6 @@ export function ProductCard({
           <Link
             href={href}
             prefetch={false}
-            onTouchStart={prefetchOnIntent}
-            onFocus={prefetchOnIntent}
             className="line-clamp-2 text-sm font-bold leading-snug text-black hover:underline sm:text-[15px]"
           >
             {product.name}
@@ -135,8 +117,6 @@ export function ProductCard({
         <Link
           href={href}
           prefetch={false}
-          onTouchStart={prefetchOnIntent}
-          onFocus={prefetchOnIntent}
           className={cn(
             "inline-flex min-h-11 w-full items-center justify-center rounded-xl border-[1.5px] border-black px-4 text-xs font-extrabold uppercase tracking-wider transition-colors duration-200 touch-manipulation",
             isSoldOut

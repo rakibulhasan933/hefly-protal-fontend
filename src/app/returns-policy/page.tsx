@@ -1,32 +1,52 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { PageShell, Row } from "@/components/layout/page-shell";
-import { fetchPublicSettings } from "@/lib/api";
 
 export const metadata: Metadata = {
-  title: "Exchange & Returns",
-  description: "7-day size exchange and return policy at Hefly.",
+  title: "Exchange & Return Policy",
+  description:
+    "HeFly offers a 7-day Exchange Policy from the date of receiving your order.",
 };
 
-export default async function ReturnsPolicyPage() {
-  const { shopContact } = await fetchPublicSettings();
+const EXCHANGE_CONDITIONS = [
+  "Products must be unused, unwashed, and in their original condition.",
+  "Original tags and packaging must remain intact.",
+  "Used, damaged, or altered products are not eligible for exchange.",
+  "Wrong or defective products may qualify for an exchange or return after verification.",
+  "Exchanges are subject to product availability.",
+  "Applicable delivery charges will be communicated before processing.",
+] as const;
+
+export default function ReturnsPolicyPage() {
   return (
-    <PageShell
-      title="Exchange and returns"
-      intro="You have 7 days from receiving your parcel."
-    >
-      <Row title="7-day size exchange">
+    <PageShell intro="Returns & Exchanges" title="Exchange & Return Policy">
+      <Row title="7-Day Exchange Policy">
         <p>
-          If your fit is not right, you can request a size exchange or return
-          within 7 days of receiving your parcel. Items must be unworn,
-          unwashed, and keep all original tags attached.
+          HeFly offers a 7-day Exchange Policy from the date of receiving your
+          order.
         </p>
+        <ul className="list-disc space-y-2.5 pl-5 marker:text-black">
+          {EXCHANGE_CONDITIONS.map((condition) => (
+            <li key={condition}>{condition}</li>
+          ))}
+        </ul>
       </Row>
-      <Row title="How to request">
+
+      <Row title="Customer Support">
         <p>
-          Submit an exchange/return request from your customer account or call
-          our support desk at <strong>{shopContact.hotline}</strong> (9am–10pm
-          daily).
+          Please contact our Customer Support Team with your order number before
+          returning or exchanging any product.
         </p>
+        <div className="pt-2">
+          <Link
+            href="/contact"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border-[1.5px] border-black bg-black px-5 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-white hover:text-black"
+          >
+            <span>Contact Support</span>
+            <ArrowRight className="size-4" strokeWidth={1.9} />
+          </Link>
+        </div>
       </Row>
     </PageShell>
   );

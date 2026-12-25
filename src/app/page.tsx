@@ -1,10 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Star } from "lucide-react";
 import { GsapHomeEffects } from "@/components/home/gsap-home-effects";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { HotDealsCountdown } from "@/components/home/hot-deals-countdown";
 import { ProductCard } from "@/components/shop/product-card";
-import { ShopImage } from "@/components/shop/shop-image";
 import { fetchHomeContent, fetchPublicSettings } from "@/lib/api";
 import {
   formatBdtPaisa,
@@ -29,6 +29,7 @@ function Heading({ title, href }: { title: string; href?: string }) {
       {href && (
         <Link
           href={href}
+          prefetch={false}
           className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-black/15 bg-white px-4 text-xs font-extrabold uppercase tracking-wider text-black transition-colors hover:border-black hover:bg-black hover:text-white"
         >
           View all <ArrowRight className="size-4" />
@@ -96,7 +97,7 @@ export default async function HomePage() {
           "New Arrivals",
           "/shop?sort=newest",
           home.newArrivals,
-          true,
+          false,
         );
       case "best_sellers":
         return products(
@@ -133,17 +134,26 @@ export default async function HomePage() {
                 <Link
                   key={c.id}
                   href={`/shop?category=${encodeURIComponent(c.slug)}`}
+                  prefetch={false}
                   className="group rounded-2xl border border-black/15 bg-white p-2 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white transition-all duration-300 hover:-translate-y-0.5 hover:border-black hover:shadow-[0_16px_34px_-12px_rgba(0,0,0,0.18)]"
                 >
                   <div className="relative h-48 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50 sm:h-64">
-                    <ShopImage
-                      src={c.imageUrl}
-                      alt={c.name}
-                      fill
-                      sizes="(max-width: 640px) 50vw, 25vw"
-                      className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
-                      fallbackText={c.name}
-                    />
+                    {c.imageUrl ? (
+                      <Image
+                        src={c.imageUrl}
+                        alt={c.name}
+                        fill
+                        quality={70}
+                        loading="lazy"
+                        decoding="async"
+                        sizes="(max-width: 640px) 46vw, 25vw"
+                        className="object-cover object-top transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-background text-xs font-extrabold uppercase tracking-widest text-muted-foreground">
+                        {c.name}
+                      </div>
+                    )}
                   </div>
                   <span className="mt-2 flex items-center justify-between px-1.5 py-1 text-sm font-extrabold text-black">
                     <span>{c.name}</span>
@@ -203,16 +213,26 @@ export default async function HomePage() {
                   </figcaption>
                   <Link
                     href={`/product/${v.product.slug}`}
+                    prefetch={false}
                     className="flex items-center gap-3 border-t border-black/10 pt-3 text-xs hover:underline"
                   >
                     <span className="relative size-12 shrink-0 overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
-                      <ShopImage
-                        src={v.product.primaryImageUrl}
-                        alt={v.product.name}
-                        fill
-                        quality={65}
-                        sizes="48px"
-                      />
+                      {v.product.primaryImageUrl ? (
+                        <Image
+                          src={v.product.primaryImageUrl}
+                          alt={v.product.name}
+                          fill
+                          quality={65}
+                          loading="lazy"
+                          decoding="async"
+                          sizes="48px"
+                          className="object-cover object-top"
+                        />
+                      ) : (
+                        <span className="flex h-full w-full items-center justify-center text-[10px] font-bold text-neutral-500">
+                          Hefly
+                        </span>
+                      )}
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate font-semibold text-black">
@@ -252,6 +272,7 @@ export default async function HomePage() {
               {items.map((item, i) => (
                 <Link
                   key={i}
+                  prefetch={false}
                   href={
                     item.productSlug
                       ? `/product/${encodeURIComponent(item.productSlug)}`
@@ -260,13 +281,22 @@ export default async function HomePage() {
                   className="rounded-2xl border border-black/15 bg-white p-2 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.10)] ring-1 ring-inset ring-white transition-all duration-300 hover:-translate-y-0.5 hover:border-black hover:shadow-[0_16px_34px_-12px_rgba(0,0,0,0.18)]"
                 >
                   <div className="hefly-card-media relative aspect-square overflow-hidden rounded-lg border border-neutral-100 bg-neutral-50">
-                    <ShopImage
-                      src={item.imageUrl || null}
-                      alt={item.alt || "Hefly lookbook"}
-                      fill
-                      sizes="(max-width: 640px) 50vw, 25vw"
-                      className="object-cover object-top"
-                    />
+                    {item.imageUrl ? (
+                      <Image
+                        src={item.imageUrl}
+                        alt={item.alt || "Hefly lookbook"}
+                        fill
+                        quality={70}
+                        loading="lazy"
+                        decoding="async"
+                        sizes="(max-width: 640px) 46vw, 25vw"
+                        className="object-cover object-top"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-background text-xs font-extrabold uppercase tracking-widest text-muted-foreground">
+                        Hefly
+                      </div>
+                    )}
                   </div>
                 </Link>
               ))}

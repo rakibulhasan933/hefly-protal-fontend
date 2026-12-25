@@ -1,6 +1,3 @@
-"use client";
-
-import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,9 +19,7 @@ export function BrandWordmark({
   subtitle?: string | null;
   splitAccentOnMobile?: boolean;
 }) {
-  const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
   const cleanLogo = logoUrl?.trim() || null;
-  const showImage = Boolean(cleanLogo && failedUrl !== cleanLogo);
   const isDefaultBrand = !name || name.trim().toLowerCase() === "hefly";
 
   return (
@@ -34,12 +29,13 @@ export function BrandWordmark({
         className,
       )}
     >
-      {showImage && cleanLogo ? (
+      {cleanLogo ? (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
           src={cleanLogo}
           alt={name}
-          onError={() => setFailedUrl(cleanLogo)}
+          width={165}
+          height={28}
           className={cn(
             "h-6 w-auto max-w-[165px] object-contain sm:h-7",
             imageClassName,

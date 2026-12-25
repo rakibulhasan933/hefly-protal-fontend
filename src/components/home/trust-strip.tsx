@@ -22,7 +22,7 @@ const ICONS: Record<TrustIconKey, typeof HandCoins> = {
 
 const DEFAULTS: NonNullable<TrustSectionConfig["items"]> = [
   { icon: "banknote", label: "Cash on Delivery" },
-  { icon: "globe", label: "Worldwide Delivery" },
+  { icon: "globe", label: "Nationwide Delivery" },
   { icon: "refresh_cw", label: "7 Days Exchange" },
   { icon: "phone", label: "Customer Hotline" },
 ];

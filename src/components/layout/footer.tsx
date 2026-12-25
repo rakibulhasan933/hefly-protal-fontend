@@ -15,7 +15,7 @@ const QUICK_LINKS = [
   ["/track-order", "Track Order"],
   ["/about", "About Us"],
   ["/delivery", "Delivery Policy"],
-  ["/returns-policy", "Exchange & Returns"],
+  ["/returns-policy", "Exchange & Return Policy"],
   ["/privacy", "Privacy Policy"],
   ["/contact", "Contact Us"],
 ] as const;

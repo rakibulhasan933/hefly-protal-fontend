@@ -6,62 +6,33 @@ export function GsapHomeEffects({ children }: { children: React.ReactNode }) {
   const rootRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
-    if (!rootRef.current || typeof window === "undefined") return;
-    const prefersReduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    if (prefersReduced) return;
+    const root = rootRef.current;
+    if (!root || typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (typeof IntersectionObserver === "undefined") return;
 
-    let cancelled = false;
-    let ctx: { revert: () => void } | null = null;
+    const sections = root.querySelectorAll<HTMLElement>("[data-gsap-reveal]");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const el = entry.target as HTMLElement;
+          el.classList.add(
+            "motion-safe:animate-in",
+            "motion-safe:fade-in",
+            "motion-safe:duration-300",
+          );
+          observer.unobserve(el);
+        }
+      },
+      { rootMargin: "0px 0px -40px 0px", threshold: 0.05 },
+    );
 
-    const init = async () => {
-      try {
-        const [{ default: gsap }, { ScrollTrigger }] = await Promise.all([
-          import("gsap"),
-          import("gsap/ScrollTrigger"),
-        ]);
-        if (cancelled || !rootRef.current) return;
-        gsap.registerPlugin(ScrollTrigger);
+    for (const el of sections) {
+      observer.observe(el);
+    }
 
-        ctx = gsap.context(() => {
-          const sections = gsap.utils.toArray<HTMLElement>("[data-gsap-reveal]");
-          for (const el of sections) {
-            gsap.from(el, {
-              y: 14,
-              duration: 0.4,
-              ease: "power2.out",
-              clearProps: "transform",
-              scrollTrigger: {
-                trigger: el,
-                start: "top 92%",
-                once: true,
-              },
-            });
-          }
-        }, rootRef);
-      } catch {
-        // Reveal fallback: content remains visible without GSAP
-      }
-    };
-
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    const idleId =
-      typeof win.requestIdleCallback === "function"
-        ? win.requestIdleCallback(() => void init(), { timeout: 600 })
-        : null;
-    const timer =
-      idleId === null ? globalThis.setTimeout(() => void init(), 80) : null;
-
-    return () => {
-      cancelled = true;
-      if (idleId !== null) win.cancelIdleCallback?.(idleId);
-      if (timer !== null) globalThis.clearTimeout(timer);
-      ctx?.revert();
-    };
+    return () => observer.disconnect();
   }, []);
 
   return <div ref={rootRef}>{children}</div>;

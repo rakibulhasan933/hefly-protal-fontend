@@ -2,6 +2,8 @@
 "use client";
 
 import * as React from "react";
+import { preload } from "react-dom";
+import { getImageProps } from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -22,6 +24,79 @@ const HERO_SIZES =
   "(max-width: 767px) calc(100vw - 1.5rem), (min-width: 1320px) 1280px, calc(100vw - 2.5rem)";
 const CONTROL =
   "inline-flex size-11 items-center justify-center rounded-lg border border-white/40 bg-black/30 text-white hover:bg-black/60";
+
+function ResponsiveHeroPicture({
+  desktopUrl,
+  mobileUrl,
+  alt,
+  isPrimary,
+}: {
+  desktopUrl: string;
+  mobileUrl: string;
+  alt: string;
+  isPrimary: boolean;
+}) {
+  const {
+    props: { src: desktopSrc, srcSet: desktopSrcSet },
+  } = getImageProps({
+    src: desktopUrl,
+    alt,
+    width: 1280,
+    height: 620,
+    quality: isPrimary ? 80 : 75,
+    sizes: HERO_SIZES,
+  });
+
+  const { props: mobileProps } = getImageProps({
+    src: mobileUrl,
+    alt,
+    width: 640,
+    height: 624,
+    quality: 65,
+    sizes: HERO_SIZES,
+  });
+
+  if (isPrimary) {
+    if (mobileProps.src) {
+      preload(mobileProps.src, {
+        as: "image",
+        imageSrcSet: mobileProps.srcSet,
+        imageSizes: HERO_SIZES,
+        media: "(max-width: 767px)",
+        fetchPriority: "high",
+      });
+    }
+    if (desktopSrc) {
+      preload(desktopSrc, {
+        as: "image",
+        imageSrcSet: desktopSrcSet,
+        imageSizes: HERO_SIZES,
+        media: "(min-width: 768px)",
+        fetchPriority: "high",
+      });
+    }
+  }
+
+  return (
+    <picture className="block h-full w-full">
+      {desktopSrcSet && (
+        <source
+          media="(min-width: 768px)"
+          srcSet={desktopSrcSet}
+          sizes={HERO_SIZES}
+        />
+      )}
+      <img
+        {...mobileProps}
+        alt={alt}
+        loading="eager"
+        decoding={isPrimary ? "sync" : "async"}
+        fetchPriority={isPrimary ? "high" : undefined}
+        className="h-full w-full object-cover object-center"
+      />
+    </picture>
+  );
+}
 
 export function HeroSlider({
   banners,
@@ -61,7 +136,6 @@ export function HeroSlider({
     }
   }, []);
 
-  // Restarts on every slide change, so a manual click gets a full delay
   React.useEffect(() => {
     if (count <= 1 || paused) return;
     const timer = window.setTimeout(
@@ -94,6 +168,7 @@ export function HeroSlider({
             </h1>
             <Link
               href="/shop"
+              prefetch={false}
               className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border-[1.5px] border-black bg-black px-6 text-sm font-bold text-white transition-colors hover:bg-white hover:text-black"
             >
               Shop Collection
@@ -135,8 +210,11 @@ export function HeroSlider({
         {banners.map((banner, i) => {
           const isActive = i === current;
           const isPrev = i === slide.prev && !isActive;
+          if (!isActive && !isPrev) return null;
+
           const hasSeparateMobile = Boolean(
-            banner.mobileImageUrl &&
+            banner.desktopImageUrl?.trim() &&
+              banner.mobileImageUrl?.trim() &&
               banner.mobileImageUrl !== banner.desktopImageUrl,
           );
           return (
@@ -148,43 +226,27 @@ export function HeroSlider({
                 isActive && "z-10",
                 isActive &&
                   slide.prev !== null && [
-                    "animate-in duration-900 ease-in-out motion-reduce:fade-in",
+                    "animate-in duration-700 ease-in-out motion-reduce:fade-in",
                     slide.dir === 1
                       ? "motion-safe:slide-in-from-right"
                       : "motion-safe:slide-in-from-left",
-                    "motion-safe:[&_img]:animate-in motion-safe:[&_img]:zoom-in-110 motion-safe:[&_img]:duration-1500",
                   ],
                 isPrev && "z-[5]",
-                !isActive && !isPrev && "pointer-events-none z-0 opacity-0",
               )}
             >
               {hasSeparateMobile ? (
-                <>
-                  <ShopImage
-                    src={banner.desktopImageUrl}
-                    alt={banner.title}
-                    fill
-                    quality={i === 0 ? 85 : 75}
-                    priority={i === 0}
-                    sizes={HERO_SIZES}
-                    className="hidden object-cover object-center md:block"
-                  />
-                  <ShopImage
-                    src={banner.mobileImageUrl}
-                    alt={banner.title}
-                    fill
-                    quality={i === 0 ? 85 : 75}
-                    priority={i === 0}
-                    sizes={HERO_SIZES}
-                    className="block object-cover object-center md:hidden"
-                  />
-                </>
+                <ResponsiveHeroPicture
+                  desktopUrl={banner.desktopImageUrl}
+                  mobileUrl={banner.mobileImageUrl}
+                  alt={banner.title}
+                  isPrimary={i === 0}
+                />
               ) : (
                 <ShopImage
                   src={banner.desktopImageUrl || banner.mobileImageUrl}
                   alt={banner.title}
                   fill
-                  quality={i === 0 ? 85 : 75}
+                  quality={65}
                   priority={i === 0}
                   sizes={HERO_SIZES}
                   className="object-cover object-center"
@@ -201,7 +263,11 @@ export function HeroSlider({
         <div className="relative z-20 flex h-full flex-col justify-end p-4 text-white sm:p-8">
           <div
             key={current}
-            className="max-w-xl animate-in fade-in slide-in-from-bottom-4 fill-mode-both delay-300 duration-600 motion-reduce:animate-none"
+            className={cn(
+              "max-w-xl",
+              slide.prev !== null &&
+                "animate-in fade-in slide-in-from-bottom-3 duration-500 motion-reduce:animate-none",
+            )}
           >
             <h1 className="text-2xl font-black uppercase leading-tight tracking-tight sm:text-4xl lg:text-5xl">
               {active.title}
@@ -221,6 +287,7 @@ export function HeroSlider({
             ) : null}
             <Link
               href={active.linkUrl || "/shop"}
+              prefetch={false}
               className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border-[1.5px] border-white bg-white px-5 text-sm font-extrabold text-black transition-colors hover:bg-black hover:text-white"
             >
               {active.ctaLabel || "Shop Now"}

@@ -13,20 +13,30 @@ export function AiAssistantLoader({ enabled }: { enabled: boolean }) {
 
   React.useEffect(() => {
     if (!enabled) return;
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
+    let done = false;
+    const trigger = () => {
+      if (done) return;
+      done = true;
+      setReady(true);
     };
-    if (typeof win.requestIdleCallback === "function") {
-      const id = win.requestIdleCallback(() => setReady(true), {
-        timeout: 1200,
-      });
-      return () => {
-        win.cancelIdleCallback?.(id);
-      };
+
+    const events: Array<keyof WindowEventMap> = [
+      "pointerdown",
+      "scroll",
+      "touchstart",
+      "keydown",
+    ];
+    for (const ev of events) {
+      window.addEventListener(ev, trigger, { passive: true, once: true });
     }
-    const timer = globalThis.setTimeout(() => setReady(true), 300);
-    return () => globalThis.clearTimeout(timer);
+
+    const timer = globalThis.setTimeout(trigger, 8000);
+    return () => {
+      globalThis.clearTimeout(timer);
+      for (const ev of events) {
+        window.removeEventListener(ev, trigger);
+      }
+    };
   }, [enabled]);
 
   if (!enabled || !ready) return null;
